@@ -57,7 +57,7 @@
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="分享"
+            android:text="@string/share"
             android:textColor="#FFFFFF" />
 
         <Button
@@ -65,7 +65,7 @@
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="更多"
+            android:text="@string/more"
             android:textColor="#FFFFFF" />
     </LinearLayout>
 </FrameLayout>

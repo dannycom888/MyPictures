@@ -15,6 +15,7 @@ import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import com.bumptech.glide.Glide
+import com.dannycom888.mypictures.R
 import java.io.FileOutputStream
 import kotlin.concurrent.thread
 import kotlin.math.min
@@ -84,7 +85,7 @@ object PhotoPrinter {
             thread(name = "print-write") {
                 val bmp = bitmap
                 if (bmp == null) {
-                    callback.onWriteFailed("图片加载失败")
+                    callback.onWriteFailed(context.getString(R.string.print_load_failed))
                     return@thread
                 }
                 try {
@@ -100,7 +101,7 @@ object PhotoPrinter {
                     pdf.close()
                     callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
                 } catch (e: Exception) {
-                    callback.onWriteFailed(e.message ?: "打印失败")
+                    callback.onWriteFailed(e.message ?: context.getString(R.string.print_failed))
                 }
             }
         }

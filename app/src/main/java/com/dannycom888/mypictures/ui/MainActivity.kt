@@ -17,6 +17,8 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -47,8 +49,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Default UI language is Chinese until the user picks one in the
+        // language menu; AppCompat persists the choice across restarts.
+        if (AppCompatDelegate.getApplicationLocales().isEmpty) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("zh"))
+        }
         setContentView(R.layout.activity_main)
-        title = "My Pictures"
+        title = getString(R.string.app_name)
         prefs = Prefs(this)
         recycler = findViewById(R.id.albumList)
         adapter = AlbumAdapter(
@@ -174,7 +181,7 @@ class MainActivity : AppCompatActivity() {
     private fun showHideMenu(album: Album, anchor: View) {
         val hidden = Library.isHidden(album, prefs.hiddenAlbums)
         val popup = PopupMenu(this, anchor)
-        popup.menu.add(if (hidden) "取消隐藏" else "隐藏此相册")
+        popup.menu.add(if (hidden) R.string.unhide_album else R.string.hide_album)
         popup.setOnMenuItemClickListener {
             val set = prefs.hiddenAlbums.toMutableSet()
             if (hidden) set.remove(album.folderKey) else set.add(album.folderKey)
@@ -199,6 +206,7 @@ class MainActivity : AppCompatActivity() {
             true
         }
         R.id.menuSort -> { showSortDialog(); true }
+        R.id.menuLanguage -> { showLanguageDialog(); true }
         R.id.menuAdd -> { openIncludeFolders(); true }
         R.id.menuShowHidden -> {
             prefs.showHidden = !prefs.showHidden
@@ -212,10 +220,28 @@ class MainActivity : AppCompatActivity() {
         else -> super.onOptionsItemSelected(item)
     }
 
-    private fun showSortDialog() {
-        val options = arrayOf("按名称（升序）", "按名称（降序）", "按日期（升序）", "按日期（降序）")
+    /** Language picker: 中文 / English, applied app-wide at once. */
+    private fun showLanguageDialog() {
+        val options = arrayOf(getString(R.string.lang_name_zh), getString(R.string.lang_name_en))
+        val current = if (AppCompatDelegate.getApplicationLocales()
+                .toLanguageTags().startsWith("en")
+        ) 1 else 0
         AlertDialog.Builder(this)
-            .setTitle("相册排序")
+            .setTitle(R.string.menu_language)
+            .setSingleChoiceItems(options, current) { dialog, which ->
+                val tags = if (which == 1) "en" else "zh"
+                AppCompatDelegate.setApplicationLocales(
+                    LocaleListCompat.forLanguageTags(tags)
+                )
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    private fun showSortDialog() {
+        val options = resources.getStringArray(R.array.sort_options)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.album_sort_title)
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> { prefs.albumSortKey = com.dannycom888.mypictures.model.SortKey.NAME; prefs.albumSortAscending = true }
@@ -254,7 +280,9 @@ class MainActivity : AppCompatActivity() {
         override fun onBindViewHolder(holder: VH, position: Int) {
             val album = items[position]
             holder.name.text = album.name
-            holder.meta.text = "${album.count} 张 · ${Format.date(album.latestDateMillis)}"
+            holder.meta.text = holder.meta.context.getString(
+                R.string.album_meta_count, album.count, Format.date(album.latestDateMillis),
+            )
             holder.path?.text = album.path
             val coverUri = album.cover?.let { Uri.parse(it.id) }
             Glide.with(holder.cover.context)

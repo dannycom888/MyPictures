@@ -1,4 +1,132 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">My Pictures</string>
+
+    <!-- Main menu -->
+    <string name="menu_mode">模式（列表/网格）</string>
+    <string name="menu_sort">排序</string>
+    <string name="menu_add_include">包含文件夹（选择扫描范围）</string>
+    <string name="menu_show_hidden">显示隐藏项</string>
+    <string name="menu_language">语言 / Language</string>
+    <string name="menu_settings">设置</string>
+
+    <!-- Album menu -->
+    <string name="menu_columns">网格列数</string>
+    <string name="menu_slideshow">幻灯片</string>
+
+    <!-- Language picker (language names are proper nouns: same in both locales) -->
+    <string name="lang_name_zh">中文</string>
+    <string name="lang_name_en">English</string>
+
+    <!-- Home -->
+    <string name="guide_title">先选择要扫描的文件夹</string>
+    <string name="guide_body">选定后只扫描所选文件夹（比如 SD 卡上的 Picture），打开更快；不选则扫描整个存储设备。</string>
+    <string name="guide_pick">选择文件夹</string>
+    <string name="guide_dismiss">关闭（扫描全部）</string>
+    <string name="loading_albums">正在加载相册…</string>
+    <string name="empty_albums">没有找到照片，请先允许读取照片权限，或用菜单「添加」选择相册文件夹</string>
+    <string name="saf_scanning_hint">正在扫描所选文件夹…</string>
+    <string name="album_meta_count">%1$d 张 · %2$s</string>
+    <string name="hide_album">隐藏此相册</string>
+    <string name="unhide_album">取消隐藏</string>
+    <string name="album_sort_title">相册排序</string>
+
+    <string-array name="sort_options">
+        <item>按名称（升序）</item>
+        <item>按名称（降序）</item>
+        <item>按日期（升序）</item>
+        <item>按日期（降序）</item>
+    </string-array>
+
+    <!-- Album page -->
+    <string name="album_default_title">相册</string>
+    <string name="album_title_with_count">%1$s（%2$d）</string>
+    <string name="grid_columns">网格列数</string>
+    <string name="columns_option">%1$d 列</string>
+    <string name="photo_sort_title">照片排序</string>
+    <string name="video_badge">视频</string>
+
+    <!-- Viewer -->
+    <string name="share">分享</string>
+    <string name="more">更多</string>
+    <string name="details">详情</string>
+    <string name="set_wallpaper">设为壁纸</string>
+    <string name="print">打印</string>
+    <string name="slideshow_from_here">从此张开始幻灯片</string>
+    <string name="cast_failed">投屏连接失败</string>
+    <string name="cast_no_wifi">未连接 WiFi，无法投屏</string>
+    <string name="cast_sent">已投到电视：%1$s</string>
+    <string name="detail_name">文件名：%1$s</string>
+    <string name="detail_path">路径：%1$s</string>
+    <string name="detail_dims">尺寸：%1$s</string>
+    <string name="detail_size">大小：%1$s</string>
+    <string name="detail_date">日期：%1$s</string>
+    <string name="detail_duration">时长：%1$s</string>
+    <string name="unknown">未知</string>
+    <string name="ok_label">好</string>
+    <string name="no_wallpaper_entry">系统没有可用的壁纸设置入口</string>
+
+    <!-- Printing -->
+    <string name="print_load_failed">图片加载失败</string>
+    <string name="print_failed">打印失败</string>
+
+    <!-- Settings -->
+    <string name="settings_title">设置</string>
+    <string name="section_general">常规</string>
+    <string name="section_browse">浏览</string>
+    <string name="section_view">查看</string>
+    <string name="section_security">安全</string>
+    <string name="section_slideshow">幻灯片</string>
+    <string name="section_cache">缓存</string>
+    <string name="section_about">关于</string>
+    <string name="album_sort">相册排序</string>
+    <string name="include_folders">包含文件夹</string>
+    <string name="include_folders_sub">指定需要扫描的文件夹，否则扫描整个存储设备</string>
+    <string name="exclude_folders">排除文件夹</string>
+    <string name="exclude_folders_sub">指定不需要扫描的文件夹以加快速度</string>
+    <string name="home_mode">首页模式</string>
+    <string name="mode_grid">网格</string>
+    <string name="mode_list">列表</string>
+    <string name="show_hidden">显示隐藏项</string>
+    <string name="hidden_note">隐藏相册只是 App 内不显示，不移动、不改名原文件；带 .nomedia 的文件夹默认归入隐藏。无密码。</string>
+    <string name="slideshow_interval">播放间隔</string>
+    <string name="slideshow_interval_title">幻灯片间隔</string>
+    <string name="seconds_option">%1$d 秒</string>
+    <string name="slideshow_video_note">幻灯片遇到视频时，会把视频播放完再切下一张。</string>
+    <string name="thumb_cache">缩略图缓存</string>
+    <string name="calculating">计算中…</string>
+    <string name="cache_current_size">当前大小：%1$s</string>
+    <string name="clear_cache_title">清理缩略图缓存</string>
+    <string name="clear_cache_message">只清 App 自己的缩略图缓存，不会动任何照片原文件。</string>
+    <string name="cancel">取消</string>
+    <string name="clear">清理</string>
+    <string name="cache_cleared">缓存已清理</string>
+    <string name="version">版本</string>
+    <string name="wechat">微信</string>
+    <string name="wechat_value">danny441882（点击复制）</string>
+    <string name="wechat_copied">微信号已复制</string>
+    <string name="sort_summary">按%1$s · %2$s</string>
+    <string name="sort_word_name">名称</string>
+    <string name="sort_word_date">日期</string>
+    <string name="sort_word_asc">升序</string>
+    <string name="sort_word_desc">降序</string>
+
+    <!-- Folder list page -->
+    <string name="folder_unrecognized">无法识别所选文件夹</string>
+    <string name="add_folder">＋ 添加文件夹</string>
+    <string name="empty_include">（未指定 — 扫描整个存储设备）</string>
+    <string name="empty_exclude">（未指定）</string>
+    <string name="system_picker_suffix">%1$s（系统选择器）</string>
+    <string name="remove">移除</string>
+    <string name="remove_folder_message">从清单中移除「%1$s」？这只是改 App 的扫描设置，不会动任何文件。</string>
+    <string name="add_folder_title">添加文件夹</string>
+    <string name="scanning_wait">正在扫描，请稍候再试</string>
+    <string name="no_folders_yet">还没有扫描到相册文件夹</string>
+    <string name="all_folders_in_list">已扫描到的文件夹都在清单里了</string>
+    <string name="select_folder_title">选择文件夹</string>
+
+    <string-array name="add_folder_options">
+        <item>从已扫描的相册中选择</item>
+        <item>用系统文件夹选择器选择</item>
+    </string-array>
 </resources>

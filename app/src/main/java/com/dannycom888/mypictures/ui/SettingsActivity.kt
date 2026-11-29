@@ -36,7 +36,7 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        title = "设置"
+        title = getString(R.string.settings_title)
         prefs = Prefs(this)
         container = findViewById(R.id.settingsContainer)
         build()
@@ -47,72 +47,79 @@ class SettingsActivity : AppCompatActivity() {
     private fun build() {
         container.removeAllViews()
 
-        section("常规")
-        row("相册排序", sortText()) { showAlbumSort() }
+        section(getString(R.string.section_general))
+        row(getString(R.string.album_sort), sortText()) { showAlbumSort() }
 
-        section("浏览")
-        row("包含文件夹", "指定需要扫描的文件夹，否则扫描整个存储设备") {
+        section(getString(R.string.section_browse))
+        row(getString(R.string.include_folders), getString(R.string.include_folders_sub)) {
             startActivity(
                 android.content.Intent(this, FolderListActivity::class.java)
                     .putExtra(FolderListActivity.EXTRA_MODE, FolderListActivity.MODE_INCLUDE)
             )
         }
-        row("排除文件夹", "指定不需要扫描的文件夹以加快速度") {
+        row(getString(R.string.exclude_folders), getString(R.string.exclude_folders_sub)) {
             startActivity(
                 android.content.Intent(this, FolderListActivity::class.java)
                     .putExtra(FolderListActivity.EXTRA_MODE, FolderListActivity.MODE_EXCLUDE)
             )
         }
-        row("网格列数", "${prefs.gridColumns} 列") {
+        row(getString(R.string.grid_columns), getString(R.string.columns_option, prefs.gridColumns)) {
             AlertDialog.Builder(this)
-                .setTitle("网格列数")
-                .setSingleChoiceItems(arrayOf("3 列", "4 列", "5 列"), prefs.gridColumns - 3) { d, w ->
+                .setTitle(R.string.grid_columns)
+                .setSingleChoiceItems(
+                    (3..5).map { getString(R.string.columns_option, it) }.toTypedArray(),
+                    prefs.gridColumns - 3,
+                ) { d, w ->
                     prefs.gridColumns = w + 3; d.dismiss(); build()
                 }.show()
         }
 
-        section("查看")
-        row("首页模式", if (prefs.homeMode == "grid") "网格" else "列表") {
+        section(getString(R.string.section_view))
+        row(
+            getString(R.string.home_mode),
+            getString(if (prefs.homeMode == "grid") R.string.mode_grid else R.string.mode_list),
+        ) {
             prefs.homeMode = if (prefs.homeMode == "grid") "list" else "grid"
             build()
         }
 
-        section("安全")
-        switchRow("显示隐藏项", prefs.showHidden) { checked ->
+        section(getString(R.string.section_security))
+        switchRow(getString(R.string.show_hidden), prefs.showHidden) { checked ->
             prefs.showHidden = checked
         }
-        note("隐藏相册只是 App 内不显示，不移动、不改名原文件；带 .nomedia 的文件夹默认归入隐藏。无密码。")
+        note(getString(R.string.hidden_note))
 
-        section("幻灯片")
-        row("播放间隔", "${prefs.slideshowSeconds} 秒") {
+        section(getString(R.string.section_slideshow))
+        row(getString(R.string.slideshow_interval), getString(R.string.seconds_option, prefs.slideshowSeconds)) {
             AlertDialog.Builder(this)
-                .setTitle("幻灯片间隔")
+                .setTitle(R.string.slideshow_interval_title)
                 .setSingleChoiceItems(
-                    arrayOf("3 秒", "5 秒", "10 秒"),
+                    listOf(3, 5, 10).map { getString(R.string.seconds_option, it) }.toTypedArray(),
                     listOf(3, 5, 10).indexOf(prefs.slideshowSeconds).coerceAtLeast(0),
                 ) { d, w ->
                     prefs.slideshowSeconds = listOf(3, 5, 10)[w]; d.dismiss(); build()
                 }.show()
         }
-        note("幻灯片遇到视频时，会把视频播放完再切下一张。")
+        note(getString(R.string.slideshow_video_note))
 
-        section("缓存")
-        row("缩略图缓存", "计算中…") { }
+        section(getString(R.string.section_cache))
+        row(getString(R.string.thumb_cache), getString(R.string.calculating)) { }
         val cacheRow = container.getChildAt(container.childCount - 1) as LinearLayout
         thread(name = "cache-size") {
             val size = dirSize(cacheDir) + dirSize(File(cacheDir, "../code_cache"))
             runOnUiThread {
-                (cacheRow.getChildAt(1) as? TextView)?.text = "当前大小：${Format.size(size)}"
+                (cacheRow.getChildAt(1) as? TextView)?.text =
+                    getString(R.string.cache_current_size, Format.size(size))
                 cacheRow.setOnClickListener { confirmClearCache() }
             }
         }
 
-        section("关于")
-        row("版本", "My Pictures ${BuildConfig.VERSION_NAME}") { }
-        row("微信", "danny441882（点击复制）") {
+        section(getString(R.string.section_about))
+        row(getString(R.string.version), "My Pictures ${BuildConfig.VERSION_NAME}") { }
+        row(getString(R.string.wechat), getString(R.string.wechat_value)) {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("微信", "danny441882"))
-            Toast.makeText(this, "微信号已复制", Toast.LENGTH_SHORT).show()
+            cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.wechat), "danny441882"))
+            Toast.makeText(this, R.string.wechat_copied, Toast.LENGTH_SHORT).show()
         }
         val qr = ImageView(this).apply {
             setImageResource(R.drawable.wechat_qr)
@@ -126,15 +133,15 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun confirmClearCache() {
         AlertDialog.Builder(this)
-            .setTitle("清理缩略图缓存")
-            .setMessage("只清 App 自己的缩略图缓存，不会动任何照片原文件。")
-            .setNegativeButton("取消", null)
-            .setPositiveButton("清理") { _, _ ->
+            .setTitle(R.string.clear_cache_title)
+            .setMessage(R.string.clear_cache_message)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.clear) { _, _ ->
                 thread(name = "cache-clear") {
                     Glide.get(this).clearDiskCache()
                     runOnUiThread {
                         Glide.get(this).clearMemory()
-                        Toast.makeText(this, "缓存已清理", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, R.string.cache_cleared, Toast.LENGTH_SHORT).show()
                         build()
                     }
                 }
@@ -148,15 +155,17 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun sortText(): String {
-        val key = if (prefs.albumSortKey == SortKey.NAME) "名称" else "日期"
-        val dir = if (prefs.albumSortAscending) "升序" else "降序"
-        return "按$key · $dir"
+        val key = getString(
+            if (prefs.albumSortKey == SortKey.NAME) R.string.sort_word_name else R.string.sort_word_date
+        )
+        val dir = getString(if (prefs.albumSortAscending) R.string.sort_word_asc else R.string.sort_word_desc)
+        return getString(R.string.sort_summary, key, dir)
     }
 
     private fun showAlbumSort() {
-        val options = arrayOf("按名称（升序）", "按名称（降序）", "按日期（升序）", "按日期（降序）")
+        val options = resources.getStringArray(R.array.sort_options)
         AlertDialog.Builder(this)
-            .setTitle("相册排序")
+            .setTitle(R.string.album_sort_title)
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> { prefs.albumSortKey = SortKey.NAME; prefs.albumSortAscending = true }

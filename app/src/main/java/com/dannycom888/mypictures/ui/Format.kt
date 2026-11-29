@@ -5,13 +5,14 @@ import java.util.Date
 import java.util.Locale
 
 object Format {
-    private val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-
+    // Formatters are built per call with the current default locale so a
+    // language switch is honoured without a process restart.
     fun date(millis: Long): String =
-        if (millis <= 0) "" else dateFmt.format(Date(millis))
+        if (millis <= 0) "" else SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(millis))
 
-    fun dateTime(millis: Long): String =
-        if (millis <= 0) "未知" else SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(millis))
+    fun dateTime(millis: Long, unknownLabel: String): String =
+        if (millis <= 0) unknownLabel
+        else SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
 
     /** 754000 ms -> "12:34"; 3723000 -> "1:02:03". */
     fun duration(millis: Long): String {

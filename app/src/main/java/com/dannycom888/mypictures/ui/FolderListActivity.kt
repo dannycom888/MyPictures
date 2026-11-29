@@ -51,7 +51,7 @@ class FolderListActivity : AppCompatActivity() {
             } catch (e: SecurityException) { /* usable this session at least */ }
             val path = runCatching { treeFilterPath(uri) }.getOrDefault("")
             if (path.isEmpty()) {
-                Toast.makeText(this, "无法识别所选文件夹", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.folder_unrecognized, Toast.LENGTH_SHORT).show()
             } else {
                 val entry = TreeRef.encode(uri.toString(), path)
                 val current = treeEntries()
@@ -68,7 +68,7 @@ class FolderListActivity : AppCompatActivity() {
         setContentView(R.layout.activity_folder_list)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         includeMode = intent.getStringExtra(EXTRA_MODE) != MODE_EXCLUDE
-        title = if (includeMode) "包含文件夹" else "排除文件夹"
+        title = getString(if (includeMode) R.string.include_folders else R.string.exclude_folders)
         prefs = Prefs(this)
         container = findViewById(R.id.folderListContainer)
         build()
@@ -103,11 +103,9 @@ class FolderListActivity : AppCompatActivity() {
         container.removeAllViews()
 
         val note = TextView(this).apply {
-            text = if (includeMode) {
-                "指定需要扫描的文件夹，否则扫描整个存储设备"
-            } else {
-                "指定不需要扫描的文件夹以加快速度"
-            }
+            text = getString(
+                if (includeMode) R.string.include_folders_sub else R.string.exclude_folders_sub
+            )
             textSize = 13f
             setTextColor(0xFF777777.toInt())
             setPadding(16, 12, 16, 4)
@@ -115,7 +113,7 @@ class FolderListActivity : AppCompatActivity() {
         container.addView(note)
 
         val addButton = Button(this).apply {
-            text = "＋ 添加文件夹"
+            text = getString(R.string.add_folder)
             setOnClickListener { showAddDialog() }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -130,7 +128,7 @@ class FolderListActivity : AppCompatActivity() {
 
         if (paths.isEmpty() && trees.isEmpty()) {
             container.addView(TextView(this).apply {
-                text = if (includeMode) "（未指定 — 扫描整个存储设备）" else "（未指定）"
+                text = getString(if (includeMode) R.string.empty_include else R.string.empty_exclude)
                 textSize = 14f
                 setTextColor(0xFF999999.toInt())
                 setPadding(16, 16, 16, 16)
@@ -151,7 +149,7 @@ class FolderListActivity : AppCompatActivity() {
         for (ref in trees) {
             entryRow(
                 name = ref.filterPath.substringAfterLast('/').ifEmpty { ref.filterPath },
-                detail = ref.filterPath + "（系统选择器）",
+                detail = getString(R.string.system_picker_suffix, ref.filterPath),
                 onRemove = {
                     saveTreeEntries(treeEntries() - TreeRef.encode(ref.uriString, ref.filterPath))
                     markDirtyAndRebuild()
@@ -178,12 +176,12 @@ class FolderListActivity : AppCompatActivity() {
         })
         rowLayout.addView(texts)
         rowLayout.addView(Button(this).apply {
-            text = "移除"
+            text = getString(R.string.remove)
             setOnClickListener {
                 AlertDialog.Builder(this@FolderListActivity)
-                    .setMessage("从清单中移除「$name」？这只是改 App 的扫描设置，不会动任何文件。")
-                    .setNegativeButton("取消", null)
-                    .setPositiveButton("移除") { _, _ -> onRemove() }
+                    .setMessage(getString(R.string.remove_folder_message, name))
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.remove) { _, _ -> onRemove() }
                     .show()
             }
         })
@@ -192,8 +190,8 @@ class FolderListActivity : AppCompatActivity() {
 
     private fun showAddDialog() {
         AlertDialog.Builder(this)
-            .setTitle("添加文件夹")
-            .setItems(arrayOf("从已扫描的相册中选择", "用系统文件夹选择器选择")) { _, which ->
+            .setTitle(R.string.add_folder_title)
+            .setItems(resources.getStringArray(R.array.add_folder_options)) { _, which ->
                 if (which == 0) pickFromScannedAlbums() else pickTreeLauncher.launch(null)
             }
             .show()
@@ -201,7 +199,7 @@ class FolderListActivity : AppCompatActivity() {
 
     private fun pickFromScannedAlbums() {
         if (!PhotoCache.loaded) {
-            Toast.makeText(this, "正在扫描，请稍候再试", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.scanning_wait, Toast.LENGTH_SHORT).show()
             thread(name = "folderlist-prescan") {
                 runCatching { PhotoCache.ensureLoaded(applicationContext, prefs) }
             }
@@ -212,17 +210,17 @@ class FolderListActivity : AppCompatActivity() {
             .distinct()
             .sorted()
         if (folders.isEmpty()) {
-            Toast.makeText(this, "还没有扫描到相册文件夹", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.no_folders_yet, Toast.LENGTH_SHORT).show()
             return
         }
         val already = pathEntries()
         val choices = folders.filterNot { it in already }
         if (choices.isEmpty()) {
-            Toast.makeText(this, "已扫描到的文件夹都在清单里了", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.all_folders_in_list, Toast.LENGTH_SHORT).show()
             return
         }
         AlertDialog.Builder(this)
-            .setTitle("选择文件夹")
+            .setTitle(R.string.select_folder_title)
             .setItems(choices.toTypedArray()) { _, which ->
                 savePathEntries(pathEntries() + choices[which])
                 markDirtyAndRebuild()

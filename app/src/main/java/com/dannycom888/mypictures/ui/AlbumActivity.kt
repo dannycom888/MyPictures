@@ -42,7 +42,7 @@ class AlbumActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_album)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        title = intent.getStringExtra(EXTRA_TITLE) ?: "相册"
+        title = intent.getStringExtra(EXTRA_TITLE) ?: getString(R.string.album_default_title)
         prefs = Prefs(this)
         grid = findViewById(R.id.photoGrid)
         adapter = PhotoAdapter { index -> openViewer(index) }
@@ -56,7 +56,11 @@ class AlbumActivity : AppCompatActivity() {
         val base = PhotoCache.allPhotos.filter { it.folderKey == key }
         photos = Library.sortPhotos(base, prefs.photoSortKey, prefs.photoSortAscending)
         adapter.submit(photos)
-        title = "${intent.getStringExtra(EXTRA_TITLE) ?: "相册"}（${photos.size}）"
+        title = getString(
+            R.string.album_title_with_count,
+            intent.getStringExtra(EXTRA_TITLE) ?: getString(R.string.album_default_title),
+            photos.size,
+        )
     }
 
     private fun applyColumns() {
@@ -80,9 +84,9 @@ class AlbumActivity : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
         android.R.id.home -> { finish(); true }
         R.id.menuColumns -> {
-            val options = arrayOf("3 列", "4 列", "5 列")
+            val options = (3..5).map { getString(R.string.columns_option, it) }.toTypedArray()
             AlertDialog.Builder(this)
-                .setTitle("网格列数")
+                .setTitle(R.string.grid_columns)
                 .setSingleChoiceItems(options, prefs.gridColumns - 3) { dialog, which ->
                     prefs.gridColumns = which + 3
                     applyColumns()
@@ -92,9 +96,9 @@ class AlbumActivity : AppCompatActivity() {
             true
         }
         R.id.menuPhotoSort -> {
-            val options = arrayOf("按名称（升序）", "按名称（降序）", "按日期（升序）", "按日期（降序）")
+            val options = resources.getStringArray(R.array.sort_options)
             AlertDialog.Builder(this)
-                .setTitle("照片排序")
+                .setTitle(R.string.photo_sort_title)
                 .setItems(options) { _, which ->
                     when (which) {
                         0 -> { prefs.photoSortKey = SortKey.NAME; prefs.photoSortAscending = true }
@@ -154,7 +158,7 @@ class AlbumActivity : AppCompatActivity() {
                 holder.badge.text = if (item.durationMillis > 0) {
                     "▶ ${Format.duration(item.durationMillis)}"
                 } else {
-                    "▶ 视频"
+                    "▶ " + holder.badge.context.getString(R.string.video_badge)
                 }
             } else {
                 holder.badge.visibility = View.GONE

@@ -47,6 +47,12 @@ class ViewerActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_IDS = "ids"
         const val EXTRA_INDEX = "index"
+
+        // "More" popup item ids (titles are localized, so dispatch on id).
+        private const val ID_DETAILS = 1
+        private const val ID_WALLPAPER = 2
+        private const val ID_PRINT = 3
+        private const val ID_SLIDESHOW = 4
     }
 
     private lateinit var pager: ViewPager2
@@ -65,7 +71,7 @@ class ViewerActivity : AppCompatActivity() {
         override fun onSessionStarting(session: Session) {}
         override fun onSessionEnding(session: Session) {}
         override fun onSessionStartFailed(session: Session, error: Int) {
-            Toast.makeText(this@ViewerActivity, "投屏连接失败", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@ViewerActivity, R.string.cast_failed, Toast.LENGTH_SHORT).show()
         }
         override fun onSessionResuming(session: Session, sessionId: String) {}
         override fun onSessionResumeFailed(session: Session, error: Int) {}
@@ -136,7 +142,7 @@ class ViewerActivity : AppCompatActivity() {
         val ip = CastHttpServer.lanIpAddress()
         val server = castServer
         if (ip == null || server == null) {
-            Toast.makeText(this, "未连接 WiFi，无法投屏", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.cast_no_wifi, Toast.LENGTH_SHORT).show()
             return
         }
         val uri = Uri.parse(item.id)
@@ -155,7 +161,7 @@ class ViewerActivity : AppCompatActivity() {
             .apply { if (item.isVideo && item.durationMillis > 0) setStreamDuration(item.durationMillis) }
             .build()
         client.load(MediaLoadRequestData.Builder().setMediaInfo(mediaInfo).build())
-        Toast.makeText(this, "已投到电视：${item.name}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.cast_sent, item.name), Toast.LENGTH_SHORT).show()
     }
 
     override fun onResume() {
@@ -201,24 +207,24 @@ class ViewerActivity : AppCompatActivity() {
             putExtra(Intent.EXTRA_STREAM, Uri.parse(item.id))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(intent, "分享"))
+        startActivity(Intent.createChooser(intent, getString(R.string.share)))
     }
 
     private fun showMore(anchor: View) {
         val item = current()
         val popup = PopupMenu(this, anchor)
-        popup.menu.add("详情")
+        popup.menu.add(0, ID_DETAILS, 0, R.string.details)
         if (!item.isVideo) {
-            popup.menu.add("设为壁纸")
-            popup.menu.add("打印")
+            popup.menu.add(0, ID_WALLPAPER, 0, R.string.set_wallpaper)
+            popup.menu.add(0, ID_PRINT, 0, R.string.print)
         }
-        popup.menu.add("从此张开始幻灯片")
+        popup.menu.add(0, ID_SLIDESHOW, 0, R.string.slideshow_from_here)
         popup.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.title.toString()) {
-                "详情" -> showDetails(item)
-                "设为壁纸" -> setWallpaper(item)
-                "打印" -> PhotoPrinter.print(this, Uri.parse(item.id), item.name)
-                "从此张开始幻灯片" -> startSlideshowHere()
+            when (menuItem.itemId) {
+                ID_DETAILS -> showDetails(item)
+                ID_WALLPAPER -> setWallpaper(item)
+                ID_PRINT -> PhotoPrinter.print(this, Uri.parse(item.id), item.name)
+                ID_SLIDESHOW -> startSlideshowHere()
             }
             true
         }
@@ -226,21 +232,25 @@ class ViewerActivity : AppCompatActivity() {
     }
 
     private fun showDetails(item: PhotoItem) {
-        val dims = if (item.width > 0 && item.height > 0) "${item.width} × ${item.height}" else "未知"
-        val text = buildString {
-            append("文件名：${item.name}\n")
-            append("路径：${item.folderPath}\n")
-            append("尺寸：$dims\n")
-            append("大小：${Format.size(item.sizeBytes)}\n")
-            append("日期：${Format.dateTime(item.dateTakenMillis)}")
-            if (item.isVideo && item.durationMillis > 0) {
-                append("\n时长：${Format.duration(item.durationMillis)}")
-            }
+        val dims = if (item.width > 0 && item.height > 0) {
+            "${item.width} × ${item.height}"
+        } else {
+            getString(R.string.unknown)
+        }
+        val lines = mutableListOf(
+            getString(R.string.detail_name, item.name),
+            getString(R.string.detail_path, item.folderPath),
+            getString(R.string.detail_dims, dims),
+            getString(R.string.detail_size, Format.size(item.sizeBytes)),
+            getString(R.string.detail_date, Format.dateTime(item.dateTakenMillis, getString(R.string.unknown))),
+        )
+        if (item.isVideo && item.durationMillis > 0) {
+            lines += getString(R.string.detail_duration, Format.duration(item.durationMillis))
         }
         AlertDialog.Builder(this)
-            .setTitle("详情")
-            .setMessage(text)
-            .setPositiveButton("好", null)
+            .setTitle(R.string.details)
+            .setMessage(lines.joinToString("\n"))
+            .setPositiveButton(R.string.ok_label, null)
             .show()
     }
 
@@ -252,9 +262,9 @@ class ViewerActivity : AppCompatActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
-            startActivity(Intent.createChooser(intent, "设为壁纸"))
+            startActivity(Intent.createChooser(intent, getString(R.string.set_wallpaper)))
         } catch (e: Exception) {
-            Toast.makeText(this, "系统没有可用的壁纸设置入口", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.no_wallpaper_entry, Toast.LENGTH_SHORT).show()
         }
     }
 

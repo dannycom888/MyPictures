@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">My Pictures</string>
+
+    <!-- Main menu -->
+    <string name="menu_mode">Mode (List/Grid)</string>
+    <string name="menu_sort">Sort</string>
+    <string name="menu_add_include">Include folders (scan scope)</string>
+    <string name="menu_show_hidden">Show hidden items</string>
+    <string name="menu_language">语言 / Language</string>
+    <string name="menu_settings">Settings</string>
+
+    <!-- Album menu -->
+    <string name="menu_columns">Grid columns</string>
+    <string name="menu_slideshow">Slideshow</string>
+
+    <!-- Language picker (language names are proper nouns: same in both locales) -->
+    <string name="lang_name_zh">中文</string>
+    <string name="lang_name_en">English</string>
+
+    <!-- Home -->
+    <string name="guide_title">Choose folders to scan first</string>
+    <string name="guide_body">Only the chosen folders are scanned (for example the Picture folder on the SD card), so the app opens faster. If none are chosen, the whole device storage is scanned.</string>
+    <string name="guide_pick">Choose folder</string>
+    <string name="guide_dismiss">Dismiss (scan all)</string>
+    <string name="loading_albums">Loading albums…</string>
+    <string name="empty_albums">No photos found. Please allow photo access, or use the menu to choose album folders.</string>
+    <string name="saf_scanning_hint">Scanning chosen folders…</string>
+    <string name="album_meta_count">%1$d items · %2$s</string>
+    <string name="hide_album">Hide this album</string>
+    <string name="unhide_album">Unhide</string>
+    <string name="album_sort_title">Album sort</string>
+
+    <string-array name="sort_options">
+        <item>By name (ascending)</item>
+        <item>By name (descending)</item>
+        <item>By date (ascending)</item>
+        <item>By date (descending)</item>
+    </string-array>
+
+    <!-- Album page -->
+    <string name="album_default_title">Album</string>
+    <string name="album_title_with_count">%1$s (%2$d)</string>
+    <string name="grid_columns">Grid columns</string>
+    <string name="columns_option">%1$d columns</string>
+    <string name="photo_sort_title">Photo sort</string>
+    <string name="video_badge">Video</string>
+
+    <!-- Viewer -->
+    <string name="share">Share</string>
+    <string name="more">More</string>
+    <string name="details">Details</string>
+    <string name="set_wallpaper">Set as wallpaper</string>
+    <string name="print">Print</string>
+    <string name="slideshow_from_here">Slideshow from here</string>
+    <string name="cast_failed">Cast connection failed</string>
+    <string name="cast_no_wifi">Not connected to Wi-Fi; cannot cast</string>
+    <string name="cast_sent">Casting to TV: %1$s</string>
+    <string name="detail_name">Name: %1$s</string>
+    <string name="detail_path">Path: %1$s</string>
+    <string name="detail_dims">Dimensions: %1$s</string>
+    <string name="detail_size">Size: %1$s</string>
+    <string name="detail_date">Date: %1$s</string>
+    <string name="detail_duration">Duration: %1$s</string>
+    <string name="unknown">Unknown</string>
+    <string name="ok_label">OK</string>
+    <string name="no_wallpaper_entry">No wallpaper setter available on this system</string>
+
+    <!-- Printing -->
+    <string name="print_load_failed">Failed to load image</string>
+    <string name="print_failed">Printing failed</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="section_general">General</string>
+    <string name="section_browse">Browse</string>
+    <string name="section_view">View</string>
+    <string name="section_security">Security</string>
+    <string name="section_slideshow">Slideshow</string>
+    <string name="section_cache">Cache</string>
+    <string name="section_about">About</string>
+    <string name="album_sort">Album sort</string>
+    <string name="include_folders">Include folders</string>
+    <string name="include_folders_sub">Only scan these folders; otherwise scan the whole device</string>
+    <string name="exclude_folders">Exclude folders</string>
+    <string name="exclude_folders_sub">Skip these folders to speed up scanning</string>
+    <string name="home_mode">Home layout</string>
+    <string name="mode_grid">Grid</string>
+    <string name="mode_list">List</string>
+    <string name="show_hidden">Show hidden items</string>
+    <string name="hidden_note">Hidden albums are only hidden inside the app; original files are never moved or renamed. Folders containing a .nomedia file are hidden by default. No password.</string>
+    <string name="slideshow_interval">Interval</string>
+    <string name="slideshow_interval_title">Slideshow interval</string>
+    <string name="seconds_option">%1$d sec</string>
+    <string name="slideshow_video_note">When the slideshow reaches a video, it plays the video to the end before moving on.</string>
+    <string name="thumb_cache">Thumbnail cache</string>
+    <string name="calculating">Calculating…</string>
+    <string name="cache_current_size">Current size: %1$s</string>
+    <string name="clear_cache_title">Clear thumbnail cache</string>
+    <string name="clear_cache_message">Clears only the app\'s own thumbnail cache. Your photo files are never touched.</string>
+    <string name="cancel">Cancel</string>
+    <string name="clear">Clear</string>
+    <string name="cache_cleared">Cache cleared</string>
+    <string name="version">Version</string>
+    <string name="wechat">WeChat</string>
+    <string name="wechat_value">danny441882 (tap to copy)</string>
+    <string name="wechat_copied">WeChat ID copied</string>
+    <string name="sort_summary">By %1$s · %2$s</string>
+    <string name="sort_word_name">Name</string>
+    <string name="sort_word_date">Date</string>
+    <string name="sort_word_asc">Ascending</string>
+    <string name="sort_word_desc">Descending</string>
+
+    <!-- Folder list page -->
+    <string name="folder_unrecognized">Couldn\'t recognize the selected folder</string>
+    <string name="add_folder">＋ Add folder</string>
+    <string name="empty_include">(Not set — scanning the whole device)</string>
+    <string name="empty_exclude">(Not set)</string>
+    <string name="system_picker_suffix">%1$s (system picker)</string>
+    <string name="remove">Remove</string>
+    <string name="remove_folder_message">Remove \"%1$s\" from the list? This only changes the app\'s scan settings and never touches any files.</string>
+    <string name="add_folder_title">Add folder</string>
+    <string name="scanning_wait">Still scanning; please try again in a moment</string>
+    <string name="no_folders_yet">No album folders found yet</string>
+    <string name="all_folders_in_list">All scanned folders are already in the list</string>
+    <string name="select_folder_title">Select folder</string>
+
+    <string-array name="add_folder_options">
+        <item>Pick from scanned albums</item>
+        <item>Use the system folder picker</item>
+    </string-array>
+</resources>

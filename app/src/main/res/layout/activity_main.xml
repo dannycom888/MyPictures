@@ -16,7 +16,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="先选择要扫描的文件夹"
+            android:text="@string/guide_title"
             android:textSize="17sp"
             android:textStyle="bold" />
 
@@ -24,7 +24,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="选定后只扫描所选文件夹（比如 SD 卡上的 Picture），打开更快；不选则扫描整个存储设备。"
+            android:text="@string/guide_body"
             android:textColor="#777777"
             android:textSize="13sp" />
 
@@ -38,14 +38,14 @@
                 android:id="@+id/guidePick"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="选择文件夹" />
+                android:text="@string/guide_pick" />
 
             <Button
                 android:id="@+id/guideDismiss"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
-                android:text="关闭（扫描全部）" />
+                android:text="@string/guide_dismiss" />
         </LinearLayout>
     </LinearLayout>
 
@@ -76,7 +76,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="正在加载相册…"
+                android:text="@string/loading_albums"
                 android:textColor="#777777"
                 android:textSize="14sp" />
         </LinearLayout>
@@ -86,7 +86,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:text="没有找到照片，请先允许读取照片权限，或用菜单「添加」选择相册文件夹"
+            android:text="@string/empty_albums"
             android:visibility="gone" />
     </FrameLayout>
 
@@ -96,7 +96,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:padding="6dp"
-        android:text="正在扫描所选文件夹…"
+        android:text="@string/saf_scanning_hint"
         android:textColor="#999999"
         android:textSize="12sp"
         android:visibility="gone" />
