@@ -3,11 +3,13 @@ package com.dannycom888.mypictures.ui
 import android.content.Context
 import android.graphics.Matrix
 import android.graphics.PointF
+import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import androidx.appcompat.widget.AppCompatImageView
+import com.dannycom888.mypictures.model.PanEdge
 import kotlin.math.max
 import kotlin.math.min
 
@@ -21,9 +23,16 @@ import kotlin.math.min
  * Reset rule: resetZoom() (double-tap, page change via a fresh bind,
  * leaving the viewer) zeroes BOTH the scale and the rotation angle.
  *
- * Gesture conflict rule: while scale > 1 or rotation != 0 the view
- * disallows ViewPager2 interception and consumes drags as panning;
- * only in the untouched fit state do horizontal drags page photos.
+ * Gesture conflict rule: in the untouched fit state, horizontal
+ * drags page photos via ViewPager2. While zoomed or rotated,
+ * single-finger drags pan the photo — clamped by [PanEdge] so the
+ * (possibly rotated) bounding box stops exactly at the viewport
+ * edges — and once the drag direction's edge is reached, the rest
+ * of the gesture is handed back to ViewPager2
+ * (requestDisallowInterceptTouchEvent(false)) so a continued
+ * horizontal swipe still turns the page. Hand-off is sticky for
+ * the rest of that gesture; the new page rebinds via resetZoom()
+ * and starts from the fit state as usual.
  */
 class ZoomImageView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
@@ -38,6 +47,12 @@ class ZoomImageView @JvmOverloads constructor(
     private val baseMatrix = Matrix()
     private var lastPan = PointF()
     private var panning = false
+    /**
+     * True once this gesture's remaining drags have been handed back
+     * to ViewPager2 at a pan edge; the view must not re-grab them.
+     * Reset on ACTION_DOWN / ACTION_UP / ACTION_CANCEL.
+     */
+    private var handedOff = false
     // Two-pointer tracking for rotation + two-finger pan.
     private var lastTwoFingerAngle = 0f
     private var lastTwoFingerMid = PointF()
@@ -116,9 +131,28 @@ class ZoomImageView @JvmOverloads constructor(
         val m = Matrix(baseMatrix)
         m.postConcat(gestureMatrix)
         imageMatrix = m
-        // Zoomed or rotated: consume pans ourselves (no paging).
+        // Zoomed or rotated: consume pans ourselves (no paging yet).
         // Untouched fit state: let ViewPager2 page to next/prev photo.
-        parent?.requestDisallowInterceptTouchEvent(isTransformed())
+        // After an edge hand-off the pager owns this gesture — never
+        // re-grab it from a matrix update.
+        if (!handedOff) {
+            parent?.requestDisallowInterceptTouchEvent(isTransformed())
+        }
+    }
+
+    /**
+     * The drawable's on-screen bounding box under the current matrix
+     * (base fit + gesture). Rotation included: Matrix.mapRect returns
+     * the axis-aligned box of the rotated corners, which is exactly
+     * what the edge hand-off math works on.
+     */
+    private fun displayRect(): RectF {
+        val d = drawable ?: return RectF()
+        val rect = RectF(0f, 0f, d.intrinsicWidth.toFloat(), d.intrinsicHeight.toFloat())
+        val m = Matrix(baseMatrix)
+        m.postConcat(gestureMatrix)
+        m.mapRect(rect)
+        return rect
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -134,6 +168,7 @@ class ZoomImageView @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 lastPan = PointF(event.x, event.y)
                 panning = true
+                handedOff = false
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 if (event.pointerCount == 2) {
@@ -162,10 +197,34 @@ class ZoomImageView @JvmOverloads constructor(
                     lastTwoFingerAngle = angle
                     lastTwoFingerMid = mid
                     applyMatrix()
-                } else if (panning && isTransformed() && event.pointerCount == 1) {
-                    gestureMatrix.postTranslate(event.x - lastPan.x, event.y - lastPan.y)
+                } else if (panning && event.pointerCount == 1) {
+                    val dx = event.x - lastPan.x
+                    val dy = event.y - lastPan.y
                     lastPan = PointF(event.x, event.y)
-                    applyMatrix()
+                    if (isTransformed() && !handedOff) {
+                        val rect = displayRect()
+                        val r = PanEdge.clamp(
+                            rect.left, rect.top, rect.right, rect.bottom,
+                            width.toFloat(), height.toFloat(), dx, dy,
+                        )
+                        // Edge hand-off, judged on the pre-move box:
+                        // dragging left (toward next) with the right
+                        // edge already reached — or the mirror image —
+                        // means this direction can pan no further, so
+                        // give the rest of the gesture to ViewPager2.
+                        // The pager then intercepts a following MOVE
+                        // and this view receives ACTION_CANCEL.
+                        if ((dx < 0f && r.atRightEdge) || (dx > 0f && r.atLeftEdge)) {
+                            handedOff = true
+                            parent?.requestDisallowInterceptTouchEvent(false)
+                        } else if (r.dx != 0f || r.dy != 0f) {
+                            // Pan, clamped so the box lands exactly on
+                            // an edge — the at-edge state above is
+                            // therefore always reachable mid-swipe.
+                            gestureMatrix.postTranslate(r.dx, r.dy)
+                            applyMatrix()
+                        }
+                    }
                 }
             }
             MotionEvent.ACTION_POINTER_UP -> {
@@ -181,6 +240,7 @@ class ZoomImageView @JvmOverloads constructor(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 panning = false
                 twoFingerActive = false
+                handedOff = false
                 parent?.requestDisallowInterceptTouchEvent(false)
             }
         }
