@@ -27,6 +27,7 @@
     <string name="empty_albums">没有找到照片，请先允许读取照片权限，或用菜单「添加」选择相册文件夹</string>
     <string name="saf_scanning_hint">正在扫描所选文件夹…</string>
     <string name="album_meta_count">%1$d 张 · %2$s</string>
+    <string name="album_meta_count_only">%1$d 张</string>
     <string name="hide_album">隐藏此相册</string>
     <string name="unhide_album">取消隐藏</string>
     <string name="album_sort_title">相册排序</string>

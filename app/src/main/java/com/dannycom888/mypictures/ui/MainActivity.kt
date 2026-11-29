@@ -20,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -170,11 +171,23 @@ class MainActivity : AppCompatActivity() {
         invalidateOptionsMenu()
     }
 
+    /** Hairline divider between album rows, list mode only. */
+    private var listDivider: DividerItemDecoration? = null
+
     private fun applyHomeMode() {
-        recycler.layoutManager = if (prefs.homeMode == "grid") {
+        val isGrid = prefs.homeMode == "grid"
+        recycler.layoutManager = if (isGrid) {
             GridLayoutManager(this, 2)
         } else {
             LinearLayoutManager(this)
+        }
+        listDivider?.let { recycler.removeItemDecoration(it) }
+        listDivider = null
+        if (!isGrid) {
+            val divider = DividerItemDecoration(this, DividerItemDecoration.VERTICAL)
+            ContextCompat.getDrawable(this, R.drawable.divider_hairline)?.let { divider.setDrawable(it) }
+            recycler.addItemDecoration(divider)
+            listDivider = divider
         }
     }
 
@@ -280,9 +293,12 @@ class MainActivity : AppCompatActivity() {
         override fun onBindViewHolder(holder: VH, position: Int) {
             val album = items[position]
             holder.name.text = album.name
-            holder.meta.text = holder.meta.context.getString(
-                R.string.album_meta_count, album.count, Format.date(album.latestDateMillis),
-            )
+            val dateTime = Format.dateTimeShort(album.latestDateMillis)
+            holder.meta.text = if (dateTime.isEmpty()) {
+                holder.meta.context.getString(R.string.album_meta_count_only, album.count)
+            } else {
+                holder.meta.context.getString(R.string.album_meta_count, album.count, dateTime)
+            }
             holder.path?.text = album.path
             val coverUri = album.cover?.let { Uri.parse(it.id) }
             Glide.with(holder.cover.context)

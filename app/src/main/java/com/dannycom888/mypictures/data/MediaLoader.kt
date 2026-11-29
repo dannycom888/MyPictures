@@ -50,6 +50,7 @@ object MediaLoader {
         val nameCol0 = MediaStore.MediaColumns.DISPLAY_NAME
         val bucketCol0 = MediaStore.MediaColumns.BUCKET_DISPLAY_NAME
         val dateCol0 = MediaStore.MediaColumns.DATE_TAKEN
+        val modCol0 = MediaStore.MediaColumns.DATE_MODIFIED
         val sizeCol0 = MediaStore.MediaColumns.SIZE
         val wCol0 = MediaStore.MediaColumns.WIDTH
         val hCol0 = MediaStore.MediaColumns.HEIGHT
@@ -57,7 +58,7 @@ object MediaLoader {
         val pathCol0 = if (Build.VERSION.SDK_INT >= 29) MediaStore.MediaColumns.RELATIVE_PATH
             else MediaStore.MediaColumns.DATA
         val projection = mutableListOf(
-            MediaStore.MediaColumns._ID, nameCol0, bucketCol0, dateCol0,
+            MediaStore.MediaColumns._ID, nameCol0, bucketCol0, dateCol0, modCol0,
             sizeCol0, wCol0, hCol0, mimeCol0, pathCol0,
         )
         if (isVideo) projection.add(MediaStore.Video.Media.DURATION)
@@ -71,6 +72,7 @@ object MediaLoader {
             val nameCol = cursor.getColumnIndexOrThrow(nameCol0)
             val bucketCol = cursor.getColumnIndexOrThrow(bucketCol0)
             val dateCol = cursor.getColumnIndexOrThrow(dateCol0)
+            val modCol = cursor.getColumnIndexOrThrow(modCol0)
             val sizeCol = cursor.getColumnIndexOrThrow(sizeCol0)
             val wCol = cursor.getColumnIndexOrThrow(wCol0)
             val hCol = cursor.getColumnIndexOrThrow(hCol0)
@@ -98,7 +100,12 @@ object MediaLoader {
                         folderName = cursor.getString(bucketCol)
                             ?: folderPath.substringAfterLast('/'),
                         folderPath = folderPath,
-                        dateTakenMillis = cursor.getLong(dateCol),
+                        // DATE_MODIFIED is in seconds; DATE_TAKEN is often 0
+                        // for copied/downloaded files, so fall back to it.
+                        dateTakenMillis = Library.effectiveDateMillis(
+                            cursor.getLong(dateCol),
+                            if (cursor.isNull(modCol)) 0L else cursor.getLong(modCol) * 1000L,
+                        ),
                         sizeBytes = cursor.getLong(sizeCol),
                         width = cursor.getInt(wCol),
                         height = cursor.getInt(hCol),

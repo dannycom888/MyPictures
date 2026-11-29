@@ -50,6 +50,17 @@ enum class SortKey { NAME, DATE }
 
 object Library {
 
+    /**
+     * The date an item is sorted / displayed by: the real date taken when
+     * MediaStore has one, otherwise the file's last-modified time. Copied
+     * or downloaded photos often carry DATE_TAKEN = 0 in MediaStore, which
+     * used to leave their albums with no date at all (v1.0.6 fix).
+     * [modifiedMillis] must already be in milliseconds — MediaStore's
+     * DATE_MODIFIED column is in seconds and is converted by the caller.
+     */
+    fun effectiveDateMillis(takenMillis: Long, modifiedMillis: Long): Long =
+        if (takenMillis > 0) takenMillis else modifiedMillis
+
     /** Group photos into albums by folderKey, keeping first-seen order of folders. */
     fun groupAlbums(photos: List<PhotoItem>, noMediaFolders: Set<String> = emptySet()): List<Album> {
         val byFolder = LinkedHashMap<String, MutableList<PhotoItem>>()

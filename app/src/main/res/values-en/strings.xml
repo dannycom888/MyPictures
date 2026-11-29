@@ -27,6 +27,7 @@
     <string name="empty_albums">No photos found. Please allow photo access, or use the menu to choose album folders.</string>
     <string name="saf_scanning_hint">Scanning chosen folders…</string>
     <string name="album_meta_count">%1$d items · %2$s</string>
+    <string name="album_meta_count_only">%1$d items</string>
     <string name="hide_album">Hide this album</string>
     <string name="unhide_album">Unhide</string>
     <string name="album_sort_title">Album sort</string>
