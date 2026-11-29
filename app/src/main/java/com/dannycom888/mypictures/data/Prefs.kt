@@ -60,4 +60,50 @@ class Prefs(context: Context) {
     var safRootUri: String?
         get() = sp.getString("saf_root_uri", null)
         set(value) { sp.edit().putString("saf_root_uri", value).apply() }
+
+    // ---- Scan scope: 包含文件夹 / 排除文件夹 (v1.0.1) ----
+    // These are app configuration only: folder path strings and SAF
+    // tree references. Removing an entry never touches a file.
+
+    /** Include folder paths (from the scanned album list). Empty = scan whole device. */
+    var includeFolders: Set<String>
+        get() = sp.getStringSet("include_folders", emptySet())?.toSet() ?: emptySet()
+        set(value) { sp.edit().putStringSet("include_folders", value).apply() }
+
+    /** Exclude folder paths; these (and their subfolders) are always skipped. */
+    var excludeFolders: Set<String>
+        get() = sp.getStringSet("exclude_folders", emptySet())?.toSet() ?: emptySet()
+        set(value) { sp.edit().putStringSet("exclude_folders", value).apply() }
+
+    /** Include SAF trees, entries encoded by [TreeRef.encode]. */
+    var includeTrees: Set<String>
+        get() = sp.getStringSet("include_trees", emptySet())?.toSet() ?: emptySet()
+        set(value) { sp.edit().putStringSet("include_trees", value).apply() }
+
+    /** Exclude SAF trees, entries encoded by [TreeRef.encode]. */
+    var excludeTrees: Set<String>
+        get() = sp.getStringSet("exclude_trees", emptySet())?.toSet() ?: emptySet()
+        set(value) { sp.edit().putStringSet("exclude_trees", value).apply() }
+
+    /** First-run guide card on the album page was dismissed by the user. */
+    var scanGuideDismissed: Boolean
+        get() = sp.getBoolean("scan_guide_dismissed", false)
+        set(value) { sp.edit().putBoolean("scan_guide_dismissed", value).apply() }
+}
+
+/**
+ * One persisted SAF tree reference: the tree uri plus the plain
+ * folder path it corresponds to (e.g. "Picture"), which is what the
+ * scan-scope filter matches media folder paths against.
+ */
+data class TreeRef(val uriString: String, val filterPath: String) {
+    companion object {
+        private const val SEP = "\u0001"
+        fun encode(uriString: String, filterPath: String): String = uriString + SEP + filterPath
+        fun decode(entry: String): TreeRef? {
+            val idx = entry.indexOf(SEP)
+            if (idx <= 0) return null
+            return TreeRef(entry.substring(0, idx), entry.substring(idx + 1))
+        }
+    }
 }

@@ -34,6 +34,51 @@
         android:layout_height="1dp"
         android:background="#DDDDDD" />
 
+    <LinearLayout
+        android:id="@+id/guideCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#FFF8E1"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="先选择要扫描的文件夹"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="选定后只扫描所选文件夹（比如 SD 卡上的 Picture），打开更快；不选则扫描整个存储设备。"
+            android:textColor="#777777"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/guidePick"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="选择文件夹" />
+
+            <Button
+                android:id="@+id/guideDismiss"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="关闭（扫描全部）" />
+        </LinearLayout>
+    </LinearLayout>
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

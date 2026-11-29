@@ -4,10 +4,12 @@ import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
 import com.dannycom888.mypictures.model.PhotoItem
 import com.dannycom888.mypictures.model.PhotoSource
+import com.dannycom888.mypictures.model.ScanFilter
 import java.io.File
 
 /**
@@ -153,9 +155,24 @@ object MediaLoader {
     }
 }
 
+/**
+ * The plain folder path a SAF tree corresponds to, derived from its
+ * document id ("primary:Picture/旅行" -> "Picture/旅行",
+ * "1DAF-71C4:Picture" -> "Picture"). This is the form the scan-scope
+ * filter matches MediaStore folder paths against.
+ */
+fun treeFilterPath(treeUri: Uri): String {
+    val docId = DocumentsContract.getTreeDocumentId(treeUri)
+    val path = docId.substringAfter(':', docId).trim('/')
+    return path.ifEmpty { docId }
+}
+
 /** Process-wide in-memory snapshot so activities don't re-query MediaStore. */
 object PhotoCache {
     @Volatile var allPhotos: List<PhotoItem> = emptyList()
+    /** Same snapshot before scan-scope filtering; the folder-list pages
+     *  pick from this so folders outside the current scope stay addable. */
+    @Volatile var allPhotosUnfiltered: List<PhotoItem> = emptyList()
     @Volatile var noMediaFolders: Set<String> = emptySet()
     @Volatile var loaded: Boolean = false
 
@@ -163,12 +180,37 @@ object PhotoCache {
         if (loaded) return
         synchronized(this) {
             if (loaded) return
+            // Migrate the v1.0.0 single SAF root into the include list.
+            prefs.safRootUri?.let { legacy ->
+                runCatching {
+                    val uri = Uri.parse(legacy)
+                    val entry = TreeRef.encode(legacy, treeFilterPath(uri))
+                    if (prefs.includeTrees.none { TreeRef.decode(it)?.uriString == legacy }) {
+                        prefs.includeTrees = prefs.includeTrees + entry
+                    }
+                }
+                prefs.safRootUri = null
+            }
+
             val (ms, noMedia) = MediaLoader.loadMediaStore(context)
-            val saf = prefs.safRootUri?.let {
-                runCatching { MediaLoader.loadSafTree(context, it) }.getOrDefault(emptyList())
-            } ?: emptyList()
-            val safKeys = saf.map { it.id }.toSet()
-            allPhotos = ms.filterNot { it.id in safKeys } + saf
+
+            // SAF trees are only loaded for include entries; their items
+            // cover folders MediaStore may not index (e.g. SD card).
+            val includeTreeRefs = prefs.includeTrees.mapNotNull { TreeRef.decode(it) }
+            val safAll = includeTreeRefs.flatMap { ref ->
+                runCatching { MediaLoader.loadSafTree(context, ref.uriString) }
+                    .getOrDefault(emptyList())
+            }
+            val msIds = ms.map { it.id }.toSet()
+            val saf = safAll.filterNot { it.id in msIds }.distinctBy { it.id }
+            val merged = ms + saf
+
+            // Scan scope: 包含文件夹 (empty = whole device) minus 排除文件夹.
+            val includePaths = prefs.includeFolders + includeTreeRefs.map { it.filterPath }
+            val excludePaths = prefs.excludeFolders +
+                prefs.excludeTrees.mapNotNull { TreeRef.decode(it)?.filterPath }
+            allPhotosUnfiltered = merged
+            allPhotos = ScanFilter.filterPhotos(merged, includePaths, excludePaths)
             noMediaFolders = noMedia
             loaded = true
         }

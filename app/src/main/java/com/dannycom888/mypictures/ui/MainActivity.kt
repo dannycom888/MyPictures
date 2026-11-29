@@ -14,7 +14,6 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.PopupMenu
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -46,23 +45,6 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { loadLibrary() }
 
-    private val pickTreeLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            try {
-                contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-            } catch (e: SecurityException) { /* tree still usable this session */ }
-            prefs.safRootUri = uri.toString()
-            PhotoCache.loaded = false
-            loadLibrary()
-            Toast.makeText(this, "已添加该文件夹，正在重新扫描", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -90,12 +72,44 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
+        findViewById<View>(R.id.guidePick).setOnClickListener { openIncludeFolders() }
+        findViewById<View>(R.id.guideDismiss).setOnClickListener {
+            prefs.scanGuideDismissed = true
+            updateGuideCard()
+        }
+
         ensurePermissionThenLoad()
     }
 
     override fun onResume() {
         super.onResume()
-        if (PhotoCache.loaded) refresh()
+        if (PhotoCache.loaded) {
+            refresh()
+        } else if (hasReadPermission()) {
+            // Scan scope changed on a folder-list page: rescan.
+            loadLibrary()
+        }
+    }
+
+    private fun hasReadPermission(): Boolean =
+        if (Build.VERSION.SDK_INT >= 33) {
+            granted(Manifest.permission.READ_MEDIA_IMAGES) || granted(Manifest.permission.READ_MEDIA_VIDEO)
+        } else {
+            granted(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+
+    private fun openIncludeFolders() {
+        startActivity(
+            Intent(this, FolderListActivity::class.java)
+                .putExtra(FolderListActivity.EXTRA_MODE, FolderListActivity.MODE_INCLUDE)
+        )
+    }
+
+    /** First-run guide: shown while no include folder is set, until dismissed. */
+    private fun updateGuideCard() {
+        val show = !prefs.scanGuideDismissed &&
+            prefs.includeFolders.isEmpty() && prefs.includeTrees.isEmpty()
+        findViewById<View>(R.id.guideCard).visibility = if (show) View.VISIBLE else View.GONE
     }
 
     private fun ensurePermissionThenLoad() {
@@ -132,6 +146,7 @@ class MainActivity : AppCompatActivity() {
             "收藏（${Library.favoritePhotos(PhotoCache.allPhotos, prefs.favorites).size}）"
         findViewById<View>(R.id.emptyText).visibility =
             if (albums.isEmpty()) View.VISIBLE else View.GONE
+        updateGuideCard()
         invalidateOptionsMenu()
     }
 
@@ -171,7 +186,7 @@ class MainActivity : AppCompatActivity() {
             true
         }
         R.id.menuSort -> { showSortDialog(); true }
-        R.id.menuAdd -> { pickTreeLauncher.launch(null); true }
+        R.id.menuAdd -> { openIncludeFolders(); true }
         R.id.menuShowHidden -> {
             prefs.showHidden = !prefs.showHidden
             item.isChecked = prefs.showHidden

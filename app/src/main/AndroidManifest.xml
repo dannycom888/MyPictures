@@ -42,5 +42,6 @@
             android:exported="false"
             android:theme="@style/Theme.MyPictures.Viewer" />
         <activity android:name=".ui.SettingsActivity" android:exported="false" />
+        <activity android:name=".ui.FolderListActivity" android:exported="false" />
     </application>
 </manifest>

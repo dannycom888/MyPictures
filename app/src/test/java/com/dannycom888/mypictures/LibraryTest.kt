@@ -3,6 +3,7 @@ package com.dannycom888.mypictures
 import com.dannycom888.mypictures.model.Library
 import com.dannycom888.mypictures.model.PhotoItem
 import com.dannycom888.mypictures.model.PhotoSource
+import com.dannycom888.mypictures.model.ScanFilter
 import com.dannycom888.mypictures.model.SortKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,5 +118,57 @@ class LibraryTest {
         val ny = albums.first { it.name == "12年纽约行" }
         assertEquals(1, ny.photos.count { it.isVideo })
         assertEquals(65_000L, ny.photos.first { it.isVideo }.durationMillis)
+    }
+
+    // ---- ScanFilter: 包含文件夹 / 排除文件夹 (v1.0.1) ----
+
+    @Test fun normalizePathCanonicalizes() {
+        assertEquals("Picture/12年纽约行", ScanFilter.normalizePath("Picture/12年纽约行/"))
+        assertEquals("Picture/12年纽约行", ScanFilter.normalizePath("Picture//12年纽约行"))
+        assertEquals("Picture", ScanFilter.normalizePath("  Picture  "))
+        assertEquals("/", ScanFilter.normalizePath("/"))
+    }
+
+    @Test fun isUnderMatchesExactAndChildren() {
+        assertTrue(ScanFilter.isUnder("Picture", "Picture"))
+        assertTrue(ScanFilter.isUnder("Picture/12年纽约行", "Picture"))
+        assertTrue(ScanFilter.isUnder("Picture/12年纽约行/2024", "Picture/12年纽约行"))
+        assertTrue(ScanFilter.isUnder("picture/12年纽约行", "Picture")) // case-insensitive
+    }
+
+    @Test fun isUnderRejectsSiblingsAndParents() {
+        assertFalse(ScanFilter.isUnder("Picture2/截图", "Picture")) // sibling sharing a prefix
+        assertFalse(ScanFilter.isUnder("Picture", "Picture/12年纽约行")) // parent is not under child
+        assertFalse(ScanFilter.isUnder("DCIM/Camera", "Picture"))
+        assertFalse(ScanFilter.isUnder("Picture", ""))
+    }
+
+    @Test fun emptyIncludeListMeansWholeDevice() {
+        val kept = ScanFilter.filterPhotos(photos, emptySet(), emptySet())
+        assertEquals(photos.size, kept.size)
+    }
+
+    @Test fun includeListRestrictsToChosenFolders() {
+        val kept = ScanFilter.filterPhotos(photos, setOf("Picture"), emptySet())
+        assertEquals(listOf("a1", "a2", "a3", "b1"), kept.map { it.id })
+        val onlyNy = ScanFilter.filterPhotos(photos, setOf("Picture/12年纽约行"), emptySet())
+        assertEquals(listOf("a1", "a2", "a3"), onlyNy.map { it.id })
+    }
+
+    @Test fun excludeListSkipsFolderAndSubfolders() {
+        val kept = ScanFilter.filterPhotos(photos, emptySet(), setOf("Picture/12年纽约行"))
+        assertEquals(listOf("b1", "c1"), kept.map { it.id })
+        // excluding the parent skips everything underneath it too
+        val kept2 = ScanFilter.filterPhotos(photos, emptySet(), setOf("Picture"))
+        assertEquals(listOf("c1"), kept2.map { it.id })
+    }
+
+    @Test fun excludeWinsOverInclude() {
+        val kept = ScanFilter.filterPhotos(
+            photos,
+            includeFolders = setOf("Picture"),
+            excludeFolders = setOf("Picture/01年拉斯维加斯"),
+        )
+        assertEquals(listOf("a1", "a2", "a3"), kept.map { it.id })
     }
 }

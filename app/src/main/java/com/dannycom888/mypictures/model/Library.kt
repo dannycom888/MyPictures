@@ -104,3 +104,50 @@ object Library {
     fun favoritePhotos(photos: List<PhotoItem>, favorites: Set<String>): List<PhotoItem> =
         photos.filter { it.id in favorites }
 }
+
+/**
+ * Scan-scope filtering for the 包含文件夹 / 排除文件夹 settings
+ * (QuickPic-style). Pure path logic on the folder path of each item
+ * (e.g. "Picture/12年纽约行"): an item is in scope when its folder is,
+ * or is under, one of the include folders — an empty include list
+ * means "whole device". Exclude folders win over includes. Nothing
+ * here touches files; it only filters the in-memory index.
+ */
+object ScanFilter {
+
+    /** Canonical form for comparison: forward slashes, no trailing slash. */
+    fun normalizePath(path: String): String {
+        var p = path.trim().replace('\\', '/')
+        while (p.contains("//")) p = p.replace("//", "/")
+        if (p.length > 1) p = p.trimEnd('/')
+        return p
+    }
+
+    /** True when [path] equals [folder] or lives anywhere underneath it. */
+    fun isUnder(path: String, folder: String): Boolean {
+        val p = normalizePath(path)
+        val f = normalizePath(folder)
+        if (f.isEmpty() || p.isEmpty()) return false
+        return p.equals(f, ignoreCase = true) || p.startsWith("$f/", ignoreCase = true)
+    }
+
+    fun isIncluded(photoFolderPath: String, includeFolders: Set<String>): Boolean =
+        includeFolders.isEmpty() || includeFolders.any { isUnder(photoFolderPath, it) }
+
+    fun isExcluded(photoFolderPath: String, excludeFolders: Set<String>): Boolean =
+        excludeFolders.any { isUnder(photoFolderPath, it) }
+
+    fun inScope(
+        photoFolderPath: String,
+        includeFolders: Set<String>,
+        excludeFolders: Set<String>,
+    ): Boolean =
+        isIncluded(photoFolderPath, includeFolders) && !isExcluded(photoFolderPath, excludeFolders)
+
+    fun filterPhotos(
+        photos: List<PhotoItem>,
+        includeFolders: Set<String>,
+        excludeFolders: Set<String>,
+    ): List<PhotoItem> =
+        photos.filter { inScope(it.folderPath, includeFolders, excludeFolders) }
+}

@@ -2,7 +2,7 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/menuMode" android:title="模式（列表/网格）" />
     <item android:id="@+id/menuSort" android:title="排序" />
-    <item android:id="@+id/menuAdd" android:title="添加（选择相册文件夹）" />
+    <item android:id="@+id/menuAdd" android:title="包含文件夹（选择扫描范围）" />
     <item android:id="@+id/menuShowHidden" android:title="显示隐藏项" android:checkable="true" />
     <item android:id="@+id/menuSettings" android:title="设置" />
 </menu>

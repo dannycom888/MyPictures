@@ -51,6 +51,18 @@ class SettingsActivity : AppCompatActivity() {
         row("相册排序", sortText()) { showAlbumSort() }
 
         section("浏览")
+        row("包含文件夹", "指定需要扫描的文件夹，否则扫描整个存储设备") {
+            startActivity(
+                android.content.Intent(this, FolderListActivity::class.java)
+                    .putExtra(FolderListActivity.EXTRA_MODE, FolderListActivity.MODE_INCLUDE)
+            )
+        }
+        row("排除文件夹", "指定不需要扫描的文件夹以加快速度") {
+            startActivity(
+                android.content.Intent(this, FolderListActivity::class.java)
+                    .putExtra(FolderListActivity.EXTRA_MODE, FolderListActivity.MODE_EXCLUDE)
+            )
+        }
         row("网格列数", "${prefs.gridColumns} 列") {
             AlertDialog.Builder(this)
                 .setTitle("网格列数")
