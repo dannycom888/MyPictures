@@ -1,12 +1,12 @@
 package com.dannycom888.mypictures.model
 
 /**
- * Pure library logic: grouping, sorting, hidden filtering, favorites.
+ * Pure library logic: grouping, sorting, hidden filtering, merging.
  * No Android imports here so plain JUnit can cover everything.
  *
  * Read-only by design: nothing in this app edits, moves, renames or
- * removes a photo file. Favorites / hidden state are app-internal
- * marks keyed by stable string ids, stored by the caller.
+ * removes a photo file. Hidden state is an app-internal mark keyed by
+ * stable string ids, stored by the caller.
  */
 
 /** Where a photo came from. */
@@ -97,12 +97,41 @@ object Library {
     ): List<Album> =
         if (showHidden) albums else albums.filterNot { isHidden(it, manuallyHiddenKeys) }
 
-    /** Toggle one id in a favorites set; returns the new set (input not mutated). */
-    fun toggleFavorite(favorites: Set<String>, photoId: String): Set<String> =
-        if (photoId in favorites) favorites - photoId else favorites + photoId
+    /**
+     * Identity of "the same file" across the two scan sources: normalized
+     * folder path + display name + byte size. The date is deliberately NOT
+     * part of the key — MediaStore reports DATE_TAKEN while SAF only has
+     * last-modified, so the same file legitimately carries different dates
+     * in the two sources (that mismatch is also why duplicated albums used
+     * to show slightly different "latest dates").
+     */
+    fun sameFileKey(item: PhotoItem): String =
+        ScanFilter.normalizePath(item.folderPath).lowercase() + "\u0000" +
+            item.name + "\u0000" + item.sizeBytes
 
-    fun favoritePhotos(photos: List<PhotoItem>, favorites: Set<String>): List<PhotoItem> =
-        photos.filter { it.id in favorites }
+    /**
+     * Merge the MediaStore index with SAF-tree items into one list with no
+     * file counted twice (v1.0.4 fix for the "every album appears twice"
+     * bug: the two sources used to be deduped by id, but a MediaStore
+     * content uri and a SAF document uri never match, and SAF folder keys
+     * carried a "saf:" prefix, so every shared folder became two albums).
+     *
+     * On a cross-source duplicate the MediaStore item wins — it carries
+     * the full metadata (real date taken, dimensions, video duration).
+     * SAF-only files (folders MediaStore never indexed) are kept, and
+     * duplicate SAF entries (overlapping picked trees) collapse to one.
+     */
+    fun mergeSources(mediaStore: List<PhotoItem>, saf: List<PhotoItem>): List<PhotoItem> {
+        if (saf.isEmpty()) return mediaStore
+        if (mediaStore.isEmpty()) return saf.distinctBy { sameFileKey(it) }
+        val seen = mediaStore.mapTo(HashSet()) { sameFileKey(it) }
+        val out = ArrayList<PhotoItem>(mediaStore.size + saf.size)
+        out.addAll(mediaStore)
+        for (item in saf) {
+            if (seen.add(sameFileKey(item))) out.add(item)
+        }
+        return out
+    }
 }
 
 /**

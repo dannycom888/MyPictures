@@ -5,17 +5,13 @@ import android.content.SharedPreferences
 import com.dannycom888.mypictures.model.SortKey
 
 /**
- * All app-internal state: favorites, hidden albums, sort prefs, grid
+ * All app-internal state: hidden albums, sort prefs, grid
  * columns, slideshow interval, SAF root uri. Nothing here ever touches
  * a photo file — these are marks in SharedPreferences only.
  */
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.getSharedPreferences("mypictures", Context.MODE_PRIVATE)
-
-    var favorites: Set<String>
-        get() = sp.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
-        set(value) { sp.edit().putStringSet("favorites", value).apply() }
 
     var hiddenAlbums: Set<String>
         get() = sp.getStringSet("hidden_albums", emptySet())?.toSet() ?: emptySet()

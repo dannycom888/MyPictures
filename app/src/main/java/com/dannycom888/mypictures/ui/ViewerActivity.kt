@@ -21,8 +21,6 @@ import com.bumptech.glide.Glide
 import com.dannycom888.mypictures.R
 import com.dannycom888.mypictures.cast.CastHttpServer
 import com.dannycom888.mypictures.data.PhotoCache
-import com.dannycom888.mypictures.data.Prefs
-import com.dannycom888.mypictures.model.Library
 import com.dannycom888.mypictures.model.PhotoItem
 import com.dannycom888.mypictures.print.PhotoPrinter
 import com.google.android.gms.cast.MediaInfo
@@ -38,7 +36,7 @@ import com.google.android.gms.common.images.WebImage
  * Full-screen viewer. Photos: ZoomImageView (pinch zoom + two-finger
  * rotation, view posture only). Videos: VideoView + MediaController
  * (no rotation gestures on video pages). Bottom bar has ONLY
- * 收藏 / 分享 / 更多 — no edit, no delete, anywhere.
+ * 分享 / 更多 — no edit, no delete, anywhere.
  * 更多 (photos): 详情 / 设为壁纸 / 打印 / 从此张开始幻灯片.
  * 更多 (videos): 详情 / 从此张开始幻灯片 (printing is photo-only).
  * Cast button in the top bar casts the current item to a TV via the
@@ -51,7 +49,6 @@ class ViewerActivity : AppCompatActivity() {
         const val EXTRA_INDEX = "index"
     }
 
-    private lateinit var prefs: Prefs
     private lateinit var pager: ViewPager2
     private lateinit var adapter: PagerAdapter
     private var items: List<PhotoItem> = emptyList()
@@ -78,7 +75,6 @@ class ViewerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_viewer)
-        prefs = Prefs(this)
 
         val ids = intent.getStringArrayListExtra(EXTRA_IDS) ?: arrayListOf()
         val byId = PhotoCache.allPhotos.associateBy { it.id }
@@ -107,7 +103,6 @@ class ViewerActivity : AppCompatActivity() {
             }
         })
 
-        findViewById<View>(R.id.favButton).setOnClickListener { toggleFavorite() }
         findViewById<View>(R.id.shareButton).setOnClickListener { shareCurrent() }
         findViewById<View>(R.id.moreButton).setOnClickListener { showMore(it) }
 
@@ -197,13 +192,6 @@ class ViewerActivity : AppCompatActivity() {
         val item = items[position]
         findViewById<TextView>(R.id.titleText).text = item.name
         findViewById<TextView>(R.id.posText).text = "${position + 1} / ${items.size}"
-        val fav = item.id in prefs.favorites
-        (findViewById<TextView>(R.id.favButton)).text = if (fav) "♥ 已收藏" else "♡ 收藏"
-    }
-
-    private fun toggleFavorite() {
-        prefs.favorites = Library.toggleFavorite(prefs.favorites, current().id)
-        updateBars(pager.currentItem)
     }
 
     private fun shareCurrent() {

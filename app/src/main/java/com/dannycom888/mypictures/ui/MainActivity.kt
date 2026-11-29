@@ -30,8 +30,8 @@ import com.dannycom888.mypictures.model.Library
 import kotlin.concurrent.thread
 
 /**
- * Home: album list grouped by folder (QuickPic style), favorites entry
- * pinned on top, menu = 模式 / 排序 / 添加 / 显示隐藏项 / 设置.
+ * Home: album list grouped by folder (QuickPic style), top to bottom
+ * just the albums; menu = 模式 / 排序 / 添加 / 显示隐藏项 / 设置.
  * Long-press an album to hide / unhide it (app-internal mark only).
  */
 class MainActivity : AppCompatActivity() {
@@ -64,14 +64,6 @@ class MainActivity : AppCompatActivity() {
         recycler.adapter = adapter
         applyHomeMode()
 
-        findViewById<View>(R.id.favRow).setOnClickListener {
-            startActivity(
-                Intent(this, AlbumActivity::class.java)
-                    .putExtra(AlbumActivity.EXTRA_FAVORITES, true)
-                    .putExtra(AlbumActivity.EXTRA_TITLE, "收藏")
-            )
-        }
-
         findViewById<View>(R.id.guidePick).setOnClickListener { openIncludeFolders() }
         findViewById<View>(R.id.guideDismiss).setOnClickListener {
             prefs.scanGuideDismissed = true
@@ -83,12 +75,34 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // When the background SAF scan merges new items, refresh once and
+        // drop the "scanning" hint. Cleared again in onPause.
+        PhotoCache.onSafMerged = {
+            runOnUiThread {
+                if (!isFinishing) {
+                    refresh()
+                    updateSafHint()
+                }
+            }
+        }
         if (PhotoCache.loaded) {
             refresh()
         } else if (hasReadPermission()) {
             // Scan scope changed on a folder-list page: rescan.
             loadLibrary()
         }
+        updateSafHint()
+    }
+
+    override fun onPause() {
+        PhotoCache.onSafMerged = null
+        super.onPause()
+    }
+
+    /** Small bottom hint shown while picked folders rescan in the background. */
+    private fun updateSafHint() {
+        findViewById<View>(R.id.safHint).visibility =
+            if (PhotoCache.safLoading) View.VISIBLE else View.GONE
     }
 
     private fun hasReadPermission(): Boolean =
@@ -142,11 +156,10 @@ class MainActivity : AppCompatActivity() {
         albums = Library.visibleAlbums(all, prefs.hiddenAlbums, prefs.showHidden)
             .let { Library.sortAlbums(it, prefs.albumSortKey, prefs.albumSortAscending) }
         adapter.submit(albums, prefs.homeMode == "grid")
-        findViewById<TextView>(R.id.favLabel).text =
-            "收藏（${Library.favoritePhotos(PhotoCache.allPhotos, prefs.favorites).size}）"
         findViewById<View>(R.id.emptyText).visibility =
             if (albums.isEmpty()) View.VISIBLE else View.GONE
         updateGuideCard()
+        updateSafHint()
         invalidateOptionsMenu()
     }
 

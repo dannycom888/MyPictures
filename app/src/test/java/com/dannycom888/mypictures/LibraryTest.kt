@@ -92,27 +92,6 @@ class LibraryTest {
         assertEquals(3, Library.visibleAlbums(albums, emptySet(), showHidden = true).size)
     }
 
-    @Test fun toggleFavoriteAddsAndRemoves() {
-        var favs = Library.toggleFavorite(emptySet(), "a1")
-        assertEquals(setOf("a1"), favs)
-        favs = Library.toggleFavorite(favs, "a2")
-        assertEquals(setOf("a1", "a2"), favs)
-        favs = Library.toggleFavorite(favs, "a1")
-        assertEquals(setOf("a2"), favs)
-    }
-
-    @Test fun toggleFavoriteDoesNotMutateInput() {
-        val original = setOf("x")
-        Library.toggleFavorite(original, "y")
-        assertEquals(setOf("x"), original)
-    }
-
-    @Test fun favoritePhotosFiltersByMarks() {
-        val favs = Library.favoritePhotos(photos, setOf("a2", "c1"))
-        assertEquals(listOf("a2", "c1"), favs.map { it.id })
-        assertTrue(Library.favoritePhotos(photos, emptySet()).isEmpty())
-    }
-
     @Test fun videoFlagSurvivesGrouping() {
         val albums = Library.groupAlbums(photos)
         val ny = albums.first { it.name == "12年纽约行" }

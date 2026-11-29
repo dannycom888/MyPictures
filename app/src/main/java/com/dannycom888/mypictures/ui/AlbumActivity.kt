@@ -30,7 +30,6 @@ class AlbumActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_FOLDER_KEY = "folder_key"
-        const val EXTRA_FAVORITES = "favorites"
         const val EXTRA_TITLE = "title"
     }
 
@@ -38,7 +37,6 @@ class AlbumActivity : AppCompatActivity() {
     private lateinit var grid: RecyclerView
     private lateinit var adapter: PhotoAdapter
     private var photos: List<PhotoItem> = emptyList()
-    private var favoritesMode = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,7 +44,6 @@ class AlbumActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         title = intent.getStringExtra(EXTRA_TITLE) ?: "相册"
         prefs = Prefs(this)
-        favoritesMode = intent.getBooleanExtra(EXTRA_FAVORITES, false)
         grid = findViewById(R.id.photoGrid)
         adapter = PhotoAdapter { index -> openViewer(index) }
         grid.adapter = adapter
@@ -54,20 +51,9 @@ class AlbumActivity : AppCompatActivity() {
         reload()
     }
 
-    override fun onResume() {
-        super.onResume()
-        // Favorites may have changed in the viewer.
-        if (favoritesMode) reload()
-    }
-
     private fun reload() {
-        val all = PhotoCache.allPhotos
-        val base = if (favoritesMode) {
-            Library.favoritePhotos(all, prefs.favorites)
-        } else {
-            val key = intent.getStringExtra(EXTRA_FOLDER_KEY)
-            all.filter { it.folderKey == key }
-        }
+        val key = intent.getStringExtra(EXTRA_FOLDER_KEY)
+        val base = PhotoCache.allPhotos.filter { it.folderKey == key }
         photos = Library.sortPhotos(base, prefs.photoSortKey, prefs.photoSortAscending)
         adapter.submit(photos)
         title = "${intent.getStringExtra(EXTRA_TITLE) ?: "相册"}（${photos.size}）"

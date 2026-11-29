@@ -93,7 +93,7 @@ class FolderListActivity : AppCompatActivity() {
     }
 
     private fun markDirtyAndRebuild() {
-        PhotoCache.loaded = false // main page rescans with the new scope
+        PhotoCache.invalidate() // main page rescans with the new scope
         build()
     }
 
