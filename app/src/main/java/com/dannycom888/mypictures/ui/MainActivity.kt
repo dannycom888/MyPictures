@@ -1,0 +1,248 @@
+package com.dannycom888.mypictures.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.PopupMenu
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
+import com.dannycom888.mypictures.R
+import com.dannycom888.mypictures.data.PhotoCache
+import com.dannycom888.mypictures.data.Prefs
+import com.dannycom888.mypictures.model.Album
+import com.dannycom888.mypictures.model.Library
+import kotlin.concurrent.thread
+
+/**
+ * Home: album list grouped by folder (QuickPic style), favorites entry
+ * pinned on top, menu = 模式 / 排序 / 添加 / 显示隐藏项 / 设置.
+ * Long-press an album to hide / unhide it (app-internal mark only).
+ */
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var prefs: Prefs
+    private lateinit var recycler: RecyclerView
+    private lateinit var adapter: AlbumAdapter
+    private var albums: List<Album> = emptyList()
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { loadLibrary() }
+
+    private val pickTreeLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            } catch (e: SecurityException) { /* tree still usable this session */ }
+            prefs.safRootUri = uri.toString()
+            PhotoCache.loaded = false
+            loadLibrary()
+            Toast.makeText(this, "已添加该文件夹，正在重新扫描", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        title = "My Pictures"
+        prefs = Prefs(this)
+        recycler = findViewById(R.id.albumList)
+        adapter = AlbumAdapter(
+            onClick = { album ->
+                startActivity(
+                    Intent(this, AlbumActivity::class.java)
+                        .putExtra(AlbumActivity.EXTRA_FOLDER_KEY, album.folderKey)
+                        .putExtra(AlbumActivity.EXTRA_TITLE, album.name)
+                )
+            },
+            onLongClick = { album, anchor -> showHideMenu(album, anchor) },
+        )
+        recycler.adapter = adapter
+        applyHomeMode()
+
+        findViewById<View>(R.id.favRow).setOnClickListener {
+            startActivity(
+                Intent(this, AlbumActivity::class.java)
+                    .putExtra(AlbumActivity.EXTRA_FAVORITES, true)
+                    .putExtra(AlbumActivity.EXTRA_TITLE, "收藏")
+            )
+        }
+
+        ensurePermissionThenLoad()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (PhotoCache.loaded) refresh()
+    }
+
+    private fun ensurePermissionThenLoad() {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (!granted(Manifest.permission.READ_MEDIA_IMAGES)) needed.add(Manifest.permission.READ_MEDIA_IMAGES)
+            if (!granted(Manifest.permission.READ_MEDIA_VIDEO)) needed.add(Manifest.permission.READ_MEDIA_VIDEO)
+        } else {
+            if (!granted(Manifest.permission.READ_EXTERNAL_STORAGE)) needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        if (needed.isEmpty()) loadLibrary() else permissionLauncher.launch(needed.toTypedArray())
+    }
+
+    private fun granted(p: String): Boolean =
+        ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    private fun loadLibrary() {
+        findViewById<View>(R.id.loading).visibility = View.VISIBLE
+        thread(name = "load-library") {
+            runCatching { PhotoCache.ensureLoaded(applicationContext, prefs) }
+            runOnUiThread {
+                findViewById<View>(R.id.loading).visibility = View.GONE
+                refresh()
+            }
+        }
+    }
+
+    private fun refresh() {
+        val all = Library.groupAlbums(PhotoCache.allPhotos, PhotoCache.noMediaFolders)
+        albums = Library.visibleAlbums(all, prefs.hiddenAlbums, prefs.showHidden)
+            .let { Library.sortAlbums(it, prefs.albumSortKey, prefs.albumSortAscending) }
+        adapter.submit(albums, prefs.homeMode == "grid")
+        findViewById<TextView>(R.id.favLabel).text =
+            "收藏（${Library.favoritePhotos(PhotoCache.allPhotos, prefs.favorites).size}）"
+        findViewById<View>(R.id.emptyText).visibility =
+            if (albums.isEmpty()) View.VISIBLE else View.GONE
+        invalidateOptionsMenu()
+    }
+
+    private fun applyHomeMode() {
+        recycler.layoutManager = if (prefs.homeMode == "grid") {
+            GridLayoutManager(this, 2)
+        } else {
+            LinearLayoutManager(this)
+        }
+    }
+
+    private fun showHideMenu(album: Album, anchor: View) {
+        val hidden = Library.isHidden(album, prefs.hiddenAlbums)
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(if (hidden) "取消隐藏" else "隐藏此相册")
+        popup.setOnMenuItemClickListener {
+            val set = prefs.hiddenAlbums.toMutableSet()
+            if (hidden) set.remove(album.folderKey) else set.add(album.folderKey)
+            prefs.hiddenAlbums = set
+            refresh()
+            true
+        }
+        popup.show()
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.main_menu, menu)
+        menu.findItem(R.id.menuShowHidden).isChecked = prefs.showHidden
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
+        R.id.menuMode -> {
+            prefs.homeMode = if (prefs.homeMode == "grid") "list" else "grid"
+            applyHomeMode()
+            refresh()
+            true
+        }
+        R.id.menuSort -> { showSortDialog(); true }
+        R.id.menuAdd -> { pickTreeLauncher.launch(null); true }
+        R.id.menuShowHidden -> {
+            prefs.showHidden = !prefs.showHidden
+            item.isChecked = prefs.showHidden
+            refresh()
+            true
+        }
+        R.id.menuSettings -> {
+            startActivity(Intent(this, SettingsActivity::class.java)); true
+        }
+        else -> super.onOptionsItemSelected(item)
+    }
+
+    private fun showSortDialog() {
+        val options = arrayOf("按名称（升序）", "按名称（降序）", "按日期（升序）", "按日期（降序）")
+        AlertDialog.Builder(this)
+            .setTitle("相册排序")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> { prefs.albumSortKey = com.dannycom888.mypictures.model.SortKey.NAME; prefs.albumSortAscending = true }
+                    1 -> { prefs.albumSortKey = com.dannycom888.mypictures.model.SortKey.NAME; prefs.albumSortAscending = false }
+                    2 -> { prefs.albumSortKey = com.dannycom888.mypictures.model.SortKey.DATE; prefs.albumSortAscending = true }
+                    else -> { prefs.albumSortKey = com.dannycom888.mypictures.model.SortKey.DATE; prefs.albumSortAscending = false }
+                }
+                refresh()
+            }
+            .show()
+    }
+
+    class AlbumAdapter(
+        private val onClick: (Album) -> Unit,
+        private val onLongClick: (Album, View) -> Unit,
+    ) : RecyclerView.Adapter<AlbumAdapter.VH>() {
+        private var items: List<Album> = emptyList()
+        private var grid = false
+
+        fun submit(list: List<Album>, isGrid: Boolean) {
+            items = list
+            grid = isGrid
+            notifyDataSetChanged()
+        }
+
+        override fun getItemViewType(position: Int): Int = if (grid) 1 else 0
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val layout = if (viewType == 1) R.layout.item_album_grid else R.layout.item_album_list
+            val view = LayoutInflater.from(parent.context).inflate(layout, parent, false)
+            return VH(view)
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val album = items[position]
+            holder.name.text = album.name
+            holder.meta.text = "${album.count} 张 · ${Format.date(album.latestDateMillis)}"
+            holder.path?.text = album.path
+            val coverUri = album.cover?.let { Uri.parse(it.id) }
+            Glide.with(holder.cover.context)
+                .load(coverUri)
+                .centerCrop()
+                .placeholder(android.R.drawable.ic_menu_gallery)
+                .into(holder.cover)
+            holder.itemView.setOnClickListener { onClick(album) }
+            holder.itemView.setOnLongClickListener { onLongClick(album, holder.itemView); true }
+        }
+
+        class VH(view: View) : RecyclerView.ViewHolder(view) {
+            val cover: ImageView = view.findViewById(R.id.cover)
+            val name: TextView = view.findViewById(R.id.albumName)
+            val meta: TextView = view.findViewById(R.id.albumMeta)
+            val path: TextView? = view.findViewById(R.id.albumPath)
+        }
+    }
+}
