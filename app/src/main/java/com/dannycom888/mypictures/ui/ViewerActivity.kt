@@ -63,6 +63,9 @@ class ViewerActivity : AppCompatActivity() {
     private var castContext: CastContext? = null
     private var castServer: CastHttpServer? = null
     private val videoViews = mutableMapOf<Int, VideoView>()
+    private val photoViews = mutableMapOf<Int, ZoomImageView>()
+    /** Page selected before the current one; -1 until the first callback. */
+    private var lastSelectedPosition = -1
 
     private val sessionListener = object : SessionManagerListener<Session> {
         override fun onSessionStarted(session: Session, sessionId: String) { castCurrent() }
@@ -91,6 +94,13 @@ class ViewerActivity : AppCompatActivity() {
         adapter = PagerAdapter(
             items = items,
             onTap = { toggleBars() },
+            onPageTurn = { next -> turnPage(next) },
+            registerPhoto = { pos, zv ->
+                // One entry per view: drop any stale position first.
+                photoViews.entries.removeAll { it.value === zv }
+                photoViews[pos] = zv
+            },
+            unregisterPhoto = { zv -> photoViews.entries.removeAll { it.value === zv } },
             registerVideo = { pos, vv -> videoViews[pos] = vv },
         )
         pager.adapter = adapter
@@ -101,6 +111,16 @@ class ViewerActivity : AppCompatActivity() {
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 updateBars(position)
+                // Reset the page just left. With offscreenPageLimit
+                // = 2 the neighbours are NOT rebound when revisited,
+                // and resetZoom() otherwise only runs on bind — so
+                // without this a rotated/zoomed photo would still be
+                // transformed when the user pages back to it.
+                val prev = lastSelectedPosition
+                if (prev >= 0 && prev != position) {
+                    photoViews[prev]?.resetZoom()
+                }
+                lastSelectedPosition = position
                 // Pause every video except the newly selected page's.
                 for ((pos, vv) in videoViews) {
                     if (pos == position) vv.start() else if (vv.isPlaying) vv.pause()
@@ -194,6 +214,15 @@ class ViewerActivity : AppCompatActivity() {
 
     private fun current(): PhotoItem = items[pager.currentItem]
 
+    /**
+     * Page turn requested by a photo page's ZoomImageView (edge push
+     * while zoomed/rotated). Out-of-range targets are ignored.
+     */
+    private fun turnPage(next: Boolean) {
+        val target = pager.currentItem + if (next) 1 else -1
+        if (target in items.indices) pager.setCurrentItem(target, true)
+    }
+
     private fun updateBars(position: Int) {
         val item = items[position]
         findViewById<TextView>(R.id.titleText).text = item.name
@@ -282,6 +311,9 @@ class ViewerActivity : AppCompatActivity() {
     class PagerAdapter(
         private val items: List<PhotoItem>,
         private val onTap: () -> Unit,
+        private val onPageTurn: (Boolean) -> Unit,
+        private val registerPhoto: (Int, ZoomImageView) -> Unit,
+        private val unregisterPhoto: (ZoomImageView) -> Unit,
         private val registerVideo: (Int, VideoView) -> Unit,
     ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
@@ -308,6 +340,8 @@ class ViewerActivity : AppCompatActivity() {
                         .into(holder.zoom)
                     holder.zoom.resetZoom() // fresh page: scale 1, rotation 0
                     holder.zoom.onSingleTap = onTap
+                    holder.zoom.onPageTurn = onPageTurn
+                    registerPhoto(position, holder.zoom)
                     // Preload the two neighbours on each side at full size.
                     for (offset in listOf(-2, -1, 1, 2)) {
                         val n = position + offset
@@ -326,6 +360,14 @@ class ViewerActivity : AppCompatActivity() {
                     registerVideo(position, vv)
                 }
             }
+        }
+
+        override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+            // Keep the activity's photo registry in step with the
+            // live pages (unregisters by view identity, so it does
+            // not depend on the holder's adapter position).
+            if (holder is PhotoVH) unregisterPhoto(holder.zoom)
+            super.onViewRecycled(holder)
         }
 
         class PhotoVH(container: FrameLayout) : RecyclerView.ViewHolder(container) {

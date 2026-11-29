@@ -9,6 +9,7 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import androidx.appcompat.widget.AppCompatImageView
+import com.dannycom888.mypictures.model.EdgeSwipeAccumulator
 import com.dannycom888.mypictures.model.PanEdge
 import kotlin.math.max
 import kotlin.math.min
@@ -24,21 +25,35 @@ import kotlin.math.min
  * leaving the viewer) zeroes BOTH the scale and the rotation angle.
  *
  * Gesture conflict rule: in the untouched fit state, horizontal
- * drags page photos via ViewPager2. While zoomed or rotated,
- * single-finger drags pan the photo — clamped by [PanEdge] so the
- * (possibly rotated) bounding box stops exactly at the viewport
- * edges — and once the drag direction's edge is reached, the rest
- * of the gesture is handed back to ViewPager2
- * (requestDisallowInterceptTouchEvent(false)) so a continued
- * horizontal swipe still turns the page. Hand-off is sticky for
- * the rest of that gesture; the new page rebinds via resetZoom()
- * and starts from the fit state as usual.
+ * drags page photos via ViewPager2 interception, as usual. While
+ * zoomed or rotated this view keeps the whole gesture
+ * (disallow-intercept stays on) and drags pan the photo — clamped
+ * by [PanEdge] so the (possibly rotated) bounding box stops exactly
+ * at the viewport edges. Pushing against an already-reached edge
+ * accumulates in an [EdgeSwipeAccumulator]: at 40dp of at-edge push
+ * the view fires [onPageTurn] once and locks for the rest of the
+ * gesture (no more panning, no second fire), so a continued
+ * horizontal swipe still turns the page — in BOTH directions,
+ * driven by this view's callback rather than by hoping the pager
+ * intercepts mid-gesture (v1.0.7's hand-off only worked toward
+ * next). The page being left is reset by the viewer
+ * (resetZoom() from onPageSelected), so paging back always finds
+ * the photo upright again.
  */
 class ZoomImageView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
 ) : AppCompatImageView(context, attrs) {
 
     var onSingleTap: (() -> Unit)? = null
+
+    /**
+     * Page-turn request from the transformed state: pushing against
+     * a reached edge for [EDGE_SWIPE_DP] fires this once per gesture.
+     * Argument is true for the NEXT page (pushed left), false for
+     * the PREVIOUS page (pushed right). The viewer drives its pager
+     * from here; this view never touches the pager itself.
+     */
+    var onPageTurn: ((next: Boolean) -> Unit)? = null
 
     private var scale = 1f
     /** Accumulated two-finger rotation in degrees (view posture only). */
@@ -47,16 +62,25 @@ class ZoomImageView @JvmOverloads constructor(
     private val baseMatrix = Matrix()
     private var lastPan = PointF()
     private var panning = false
+    /** At-edge push accumulator for transformed-state page turns. */
+    private val edgeSwipe = EdgeSwipeAccumulator(
+        EDGE_SWIPE_DP * context.resources.displayMetrics.density,
+    )
     /**
-     * True once this gesture's remaining drags have been handed back
-     * to ViewPager2 at a pan edge; the view must not re-grab them.
+     * True once this gesture has fired its page turn: the rest of
+     * the gesture is consumed silently (no panning, no re-fire).
      * Reset on ACTION_DOWN / ACTION_UP / ACTION_CANCEL.
      */
-    private var handedOff = false
+    private var pageTurnLocked = false
     // Two-pointer tracking for rotation + two-finger pan.
     private var lastTwoFingerAngle = 0f
     private var lastTwoFingerMid = PointF()
     private var twoFingerActive = false
+
+    private companion object {
+        /** At-edge push distance that turns the page (dp). */
+        const val EDGE_SWIPE_DP = 40f
+    }
 
     private val scaleDetector = ScaleGestureDetector(context, object :
         ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -131,20 +155,19 @@ class ZoomImageView @JvmOverloads constructor(
         val m = Matrix(baseMatrix)
         m.postConcat(gestureMatrix)
         imageMatrix = m
-        // Zoomed or rotated: consume pans ourselves (no paging yet).
-        // Untouched fit state: let ViewPager2 page to next/prev photo.
-        // After an edge hand-off the pager owns this gesture — never
-        // re-grab it from a matrix update.
-        if (!handedOff) {
-            parent?.requestDisallowInterceptTouchEvent(isTransformed())
-        }
+        // Zoomed or rotated: consume the whole gesture ourselves —
+        // page turns in this state go through the edge-push
+        // accumulator and the onPageTurn callback, never through
+        // pager interception. Untouched fit state: let ViewPager2
+        // page to next/prev photo.
+        parent?.requestDisallowInterceptTouchEvent(isTransformed())
     }
 
     /**
      * The drawable's on-screen bounding box under the current matrix
      * (base fit + gesture). Rotation included: Matrix.mapRect returns
      * the axis-aligned box of the rotated corners, which is exactly
-     * what the edge hand-off math works on.
+     * what the pan-clamp and edge-push math works on.
      */
     private fun displayRect(): RectF {
         val d = drawable ?: return RectF()
@@ -168,7 +191,8 @@ class ZoomImageView @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 lastPan = PointF(event.x, event.y)
                 panning = true
-                handedOff = false
+                edgeSwipe.reset()
+                pageTurnLocked = false
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 if (event.pointerCount == 2) {
@@ -201,26 +225,38 @@ class ZoomImageView @JvmOverloads constructor(
                     val dx = event.x - lastPan.x
                     val dy = event.y - lastPan.y
                     lastPan = PointF(event.x, event.y)
-                    if (isTransformed() && !handedOff) {
+                    if (isTransformed() && !pageTurnLocked) {
                         val rect = displayRect()
                         val r = PanEdge.clamp(
                             rect.left, rect.top, rect.right, rect.bottom,
                             width.toFloat(), height.toFloat(), dx, dy,
                         )
-                        // Edge hand-off, judged on the pre-move box:
-                        // dragging left (toward next) with the right
-                        // edge already reached — or the mirror image —
-                        // means this direction can pan no further, so
-                        // give the rest of the gesture to ViewPager2.
-                        // The pager then intercepts a following MOVE
-                        // and this view receives ACTION_CANCEL.
-                        if ((dx < 0f && r.atRightEdge) || (dx > 0f && r.atLeftEdge)) {
-                            handedOff = true
-                            parent?.requestDisallowInterceptTouchEvent(false)
+                        // Feed the edge-push accumulator on EVERY
+                        // move, judged on the pre-move box: pushing
+                        // left (toward next) is at-edge when the
+                        // box's right edge is reached, pushing right
+                        // (toward prev) mirrors on the left edge. A
+                        // move that can still pan reports not-at-edge
+                        // and zeroes the accumulation.
+                        val atEdge = when {
+                            dx < 0f -> r.atRightEdge
+                            dx > 0f -> r.atLeftEdge
+                            else -> false
+                        }
+                        if (edgeSwipe.onMove(dx, atEdge)) {
+                            // Threshold reached: fire the one page
+                            // turn for this gesture and lock — the
+                            // pager animates away while the rest of
+                            // this gesture is consumed silently.
+                            pageTurnLocked = true
+                            onPageTurn?.invoke(dx < 0f)
                         } else if (r.dx != 0f || r.dy != 0f) {
-                            // Pan, clamped so the box lands exactly on
-                            // an edge — the at-edge state above is
+                            // Pan, clamped so the box lands exactly
+                            // on an edge — the at-edge state above is
                             // therefore always reachable mid-swipe.
+                            // (At-edge moves come out of the clamp
+                            // with a zero component on that axis, so
+                            // accumulating pushes never move the box.)
                             gestureMatrix.postTranslate(r.dx, r.dy)
                             applyMatrix()
                         }
@@ -240,7 +276,8 @@ class ZoomImageView @JvmOverloads constructor(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 panning = false
                 twoFingerActive = false
-                handedOff = false
+                edgeSwipe.reset()
+                pageTurnLocked = false
                 parent?.requestDisallowInterceptTouchEvent(false)
             }
         }
