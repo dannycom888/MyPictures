@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.TextPaint
@@ -102,16 +103,21 @@ class GlassAlbumTextView @JvmOverloads constructor(
         // Name: top-aligned with the cover top.
         GlassText.drawLine(canvas, name, namePaint, top = 0f,
             faceStops = GlassText.NAME_FACE, wallColor = GlassText.GOLD_WALL,
-            density = density)
-        // Path: mock places it at ~40% of the block height.
+            density = density, outlineFraction = GlassText.NAME_OUTLINE_FRACTION)
+        // Path: mock places it at ~40% of the block height. Dark
+        // sub-lines get NO outline (user rule), only a lighter shadow.
         GlassText.drawLine(canvas, path, subPaint, top = blockH * 0.40f,
             faceStops = GlassText.SUB_FACE, wallColor = GlassText.SUB_WALL,
-            density = density)
+            density = density, outlineFraction = GlassText.NO_OUTLINE,
+            shadowAlpha = GlassText.SUB_SHADOW_ALPHA,
+            shadowLiftDp = GlassText.SUB_SHADOW_LIFT_DP)
         // Meta: bottom-aligned with the cover bottom.
         val metaHeight = subPaint.fontMetrics.let { it.descent - it.ascent }
         GlassText.drawLine(canvas, meta, subPaint, top = blockH - metaHeight - 2f * density,
             faceStops = GlassText.SUB_FACE, wallColor = GlassText.SUB_WALL,
-            density = density)
+            density = density, outlineFraction = GlassText.NO_OUTLINE,
+            shadowAlpha = GlassText.SUB_SHADOW_ALPHA,
+            shadowLiftDp = GlassText.SUB_SHADOW_LIFT_DP)
 
         blockBitmap = block
         reflectionBitmap = makeReflectionBitmapFor(
@@ -130,6 +136,8 @@ class GlassAlbumTextView @JvmOverloads constructor(
  * The shared glass-lettering recipe (mock glass_line), used by the
  * album list rows and the home-grid cells: soft shadow copy, bright
  * top rim, translucent extruded wall, gradient face, white sheen.
+ * Since v1.0.11 (mock crystal_outlined) the face is also ringed by
+ * a thin near-black outline, [drawLine]'s outlineFraction.
  */
 internal object GlassText {
 
@@ -149,6 +157,24 @@ internal object GlassText {
     val GOLD_WALL = Color.argb(150, 178, 124, 24)
     val SUB_WALL = Color.argb(150, 110, 118, 126)
 
+    // v1.0.11: thin near-black outline ringing the face (mock
+    // crystal_outlined: a dilated near-black mask peeking out around
+    // the glyph, the glass gradient inside it). Visible ring width
+    // as a fraction of the text size — name ~3% in the list (mock
+    // 2px/62px), ~2% in the grid (1px/46px). Kept deliberately finer
+    // than the v1.0.10 grid's rejected 4%.
+    // The outline goes on the COLOURED album name ONLY (user rule):
+    // the dark sub-lines get no outline, just a lighter shadow
+    // (SUB_SHADOW_ALPHA / SUB_SHADOW_LIFT_DP vs the name's 90 / 1.3dp).
+    val OUTLINE_COLOR = Color.rgb(22, 22, 26)
+    const val NAME_OUTLINE_FRACTION = 0.03f
+    const val GRID_OUTLINE_FRACTION = 0.02f
+    const val NO_OUTLINE = 0f
+    const val NAME_SHADOW_ALPHA = 90
+    const val NAME_SHADOW_LIFT_DP = 1.3f
+    const val SUB_SHADOW_ALPHA = 45
+    const val SUB_SHADOW_LIFT_DP = 0.6f
+
     /** One glass line with its top at [top]. */
     fun drawLine(
         canvas: Canvas,
@@ -158,6 +184,9 @@ internal object GlassText {
         faceStops: IntArray,
         wallColor: Int,
         density: Float,
+        outlineFraction: Float,
+        shadowAlpha: Int = NAME_SHADOW_ALPHA,
+        shadowLiftDp: Float = NAME_SHADOW_LIFT_DP,
     ) {
         if (text.isEmpty()) return
         val fm = paint.fontMetrics
@@ -170,12 +199,14 @@ internal object GlassText {
         val savedColor = paint.color
         paint.shader = null
 
-        // Soft shadow copy (mock: (40,30,40) a90, blurred, offset down).
+        // Soft shadow copy (mock: (40,30,40), blurred, offset down).
+        // Sub-lines pass a lower alpha and a smaller lift: visibly
+        // lighter than the name's shadow.
         paint.setShadowLayer(
-            3f * density, 0.7f * density, depth + 1.3f * density,
-            Color.argb(90, 40, 30, 40),
+            3f * density, 0.7f * density, depth + shadowLiftDp * density,
+            Color.argb(shadowAlpha, 40, 30, 40),
         )
-        paint.color = Color.argb(90, 40, 30, 40)
+        paint.color = Color.argb(shadowAlpha, 40, 30, 40)
         canvas.drawText(text, 0f, baseline, paint)
         paint.clearShadowLayer()
 
@@ -187,6 +218,20 @@ internal object GlassText {
         paint.color = wallColor
         for (dy in depth downTo 1) {
             canvas.drawText(text, 0f, baseline + dy, paint)
+        }
+
+        // Thin black outline ringing the face: a STROKE pass centred
+        // on the glyph edge at twice the visible ring width — the
+        // gradient face drawn next covers its inner half, leaving a
+        // fine near-black ring around the glass face.
+        if (outlineFraction > 0f) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f * outlineFraction * paint.textSize
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.color = OUTLINE_COLOR
+            canvas.drawText(text, 0f, baseline, paint)
+            paint.style = Paint.Style.FILL
+            paint.strokeJoin = Paint.Join.MITER
         }
 
         // Gradient face.
