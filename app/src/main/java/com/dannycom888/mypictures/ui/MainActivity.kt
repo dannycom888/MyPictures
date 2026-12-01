@@ -3,6 +3,8 @@ package com.dannycom888.mypictures.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -11,7 +13,6 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,6 +26,8 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import com.bumptech.glide.request.target.CustomTarget
+import com.bumptech.glide.request.transition.Transition
 import com.dannycom888.mypictures.R
 import com.dannycom888.mypictures.data.PhotoCache
 import com.dannycom888.mypictures.data.Prefs
@@ -42,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private lateinit var recycler: RecyclerView
     private lateinit var adapter: AlbumAdapter
+    private lateinit var glassTitle: GlassTextView
     private var albums: List<Album> = emptyList()
 
     private val permissionLauncher = registerForActivityResult(
@@ -56,7 +60,8 @@ class MainActivity : AppCompatActivity() {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("zh"))
         }
         setContentView(R.layout.activity_main)
-        title = getString(R.string.app_name)
+        glassTitle = GlassBar.install(this)
+        glassTitle.text = getString(R.string.app_name)
         prefs = Prefs(this)
         recycler = findViewById(R.id.albumList)
         adapter = AlbumAdapter(
@@ -292,29 +297,73 @@ class MainActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val album = items[position]
-            holder.name.text = album.name
             val dateTime = Format.dateTimeShort(album.latestDateMillis)
-            holder.meta.text = if (dateTime.isEmpty()) {
-                holder.meta.context.getString(R.string.album_meta_count_only, album.count)
+            val meta = if (dateTime.isEmpty()) {
+                holder.itemView.context.getString(R.string.album_meta_count_only, album.count)
             } else {
-                holder.meta.context.getString(R.string.album_meta_count, album.count, dateTime)
+                holder.itemView.context.getString(R.string.album_meta_count, album.count, dateTime)
             }
-            holder.path?.text = album.path
+            // List rows render all three lines as one glass block;
+            // home-grid cells render cover + glass name/meta as one
+            // crystal unit with a whole-cell reflection.
+            val glassText = holder.glassText
+            val cell = holder.cell
+            if (glassText != null) {
+                glassText.nameText = album.name
+                glassText.pathText = album.path
+                glassText.metaText = meta
+            } else if (cell != null) {
+                cell.nameText = album.name
+                cell.metaText = meta
+            }
             val coverUri = album.cover?.let { Uri.parse(it.id) }
-            Glide.with(holder.cover.context)
-                .load(coverUri)
-                .centerCrop()
-                .placeholder(android.R.drawable.ic_menu_gallery)
-                .into(holder.cover)
+            val anchor = holder.crystal ?: cell
+            if (coverUri != null && anchor != null) {
+                Glide.with(anchor.context)
+                    .asBitmap()
+                    .load(coverUri)
+                    .centerCrop()
+                    .into(holder.target)
+            } else if (anchor != null) {
+                Glide.with(anchor.context).clear(holder.target)
+                holder.crystal?.setBitmap(null)
+                cell?.setBitmap(null)
+            }
             holder.itemView.setOnClickListener { onClick(album) }
             holder.itemView.setOnLongClickListener { onLongClick(album, holder.itemView); true }
         }
 
+        override fun onViewRecycled(holder: VH) {
+            val anchor = holder.crystal ?: holder.cell
+            if (anchor != null) Glide.with(anchor.context).clear(holder.target)
+            super.onViewRecycled(holder)
+        }
+
         class VH(view: View) : RecyclerView.ViewHolder(view) {
-            val cover: ImageView = view.findViewById(R.id.cover)
-            val name: TextView = view.findViewById(R.id.albumName)
-            val meta: TextView = view.findViewById(R.id.albumMeta)
-            val path: TextView? = view.findViewById(R.id.albumPath)
+            val crystal: CrystalPhotoView? = view.findViewById(R.id.cover)
+            val glassText: GlassAlbumTextView? = view.findViewById(R.id.albumText)
+            val cell: CrystalAlbumCellView? = view.findViewById(R.id.albumCell)
+
+            /** Glide feeds the cover bitmap into the crystal view. */
+            val target = object : CustomTarget<Bitmap>(300, 300) {
+                override fun onResourceReady(
+                    resource: Bitmap,
+                    transition: Transition<in Bitmap>?,
+                ) {
+                    crystal?.setBitmap(resource)
+                    cell?.setBitmap(resource)
+                }
+
+                override fun onLoadCleared(placeholder: Drawable?) {
+                    crystal?.setBitmap(null)
+                    cell?.setBitmap(null)
+                }
+
+                override fun onLoadFailed(errorDrawable: Drawable?) {
+                    crystal?.setBitmap(null)
+                    cell?.setBitmap(null)
+                }
+            }
         }
     }
 }

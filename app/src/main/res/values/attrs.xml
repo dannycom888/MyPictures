@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="CrystalPhotoView">
+        <attr name="reflectionFraction" format="float" />
+        <attr name="reflectionStartAlpha" format="integer" />
+        <attr name="reflectionGap" format="dimension" />
+    </declare-styleable>
+</resources>

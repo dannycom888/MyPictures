@@ -5,25 +5,10 @@
     android:orientation="vertical"
     android:padding="4dp">
 
-    <ImageView
-        android:id="@+id/cover"
+    <!-- Whole-cell crystal unit: cover + glass name/meta, mirrored
+         as one piece below (the view measures its own height). -->
+    <com.dannycom888.mypictures.ui.CrystalAlbumCellView
+        android:id="@+id/albumCell"
         android:layout_width="match_parent"
-        android:layout_height="110dp"
-        android:scaleType="centerCrop" />
-
-    <TextView
-        android:id="@+id/albumName"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/album_name_pink"
-        android:textSize="13sp" />
-
-    <TextView
-        android:id="@+id/albumMeta"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#777777"
-        android:textSize="11sp" />
+        android:layout_height="wrap_content" />
 </LinearLayout>

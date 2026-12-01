@@ -1,20 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:padding="1dp">
 
-    <ImageView
+    <!-- Crystal photo: 120dp photo + 3dp gap + 46dp reflection (38%). -->
+    <com.dannycom888.mypictures.ui.CrystalPhotoView
         android:id="@+id/thumb"
         android:layout_width="match_parent"
-        android:layout_height="120dp"
-        android:scaleType="centerCrop" />
+        android:layout_height="169dp"
+        app:reflectionFraction="0.38"
+        app:reflectionGap="3dp"
+        app:reflectionStartAlpha="125" />
 
+    <!-- Duration badge stays on the photo itself (bottom-right of the
+         photo area, above gap + reflection = 49dp). -->
     <TextView
         android:id="@+id/badge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
+        android:layout_marginBottom="49dp"
         android:background="@color/badge_bg"
         android:paddingHorizontal="4dp"
         android:paddingVertical="1dp"

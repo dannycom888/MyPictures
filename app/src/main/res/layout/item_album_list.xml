@@ -1,43 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="?android:attr/selectableItemBackground"
     android:orientation="horizontal"
     android:padding="10dp">
 
-    <ImageView
+    <!-- Crystal cover: 84dp photo + 6dp gap + 46dp reflection (55%). -->
+    <com.dannycom888.mypictures.ui.CrystalPhotoView
         android:id="@+id/cover"
-        android:layout_width="72dp"
-        android:layout_height="72dp"
-        android:scaleType="centerCrop" />
+        android:layout_width="84dp"
+        android:layout_height="136dp"
+        app:reflectionFraction="0.55"
+        app:reflectionGap="6dp"
+        app:reflectionStartAlpha="130" />
 
-    <LinearLayout
+    <!-- Glass text block, same total height; its reflection shares
+         the cover's floor line. -->
+    <com.dannycom888.mypictures.ui.GlassAlbumTextView
+        android:id="@+id/albumText"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="136dp"
         android:layout_marginStart="12dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/albumName"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/album_name_pink"
-            android:textSize="17sp" />
-
-        <TextView
-            android:id="@+id/albumPath"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#777777"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/albumMeta"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#777777"
-            android:textSize="12sp" />
-    </LinearLayout>
+        android:layout_weight="1" />
 </LinearLayout>

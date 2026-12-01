@@ -1,6 +1,8 @@
 package com.dannycom888.mypictures.ui
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -8,13 +10,14 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import com.bumptech.glide.request.target.CustomTarget
+import com.bumptech.glide.request.transition.Transition
 import com.dannycom888.mypictures.R
 import com.dannycom888.mypictures.data.PhotoCache
 import com.dannycom888.mypictures.data.Prefs
@@ -36,13 +39,17 @@ class AlbumActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private lateinit var grid: RecyclerView
     private lateinit var adapter: PhotoAdapter
+    private lateinit var glassTitle: GlassTextView
     private var photos: List<PhotoItem> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_album)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        title = intent.getStringExtra(EXTRA_TITLE) ?: getString(R.string.album_default_title)
+        supportActionBar?.setHomeAsUpIndicator(R.drawable.ic_glass_back)
+        glassTitle = GlassBar.install(this)
+        glassTitle.text =
+            intent.getStringExtra(EXTRA_TITLE) ?: getString(R.string.album_default_title)
         prefs = Prefs(this)
         grid = findViewById(R.id.photoGrid)
         adapter = PhotoAdapter { index -> openViewer(index) }
@@ -56,7 +63,7 @@ class AlbumActivity : AppCompatActivity() {
         val base = PhotoCache.allPhotos.filter { it.folderKey == key }
         photos = Library.sortPhotos(base, prefs.photoSortKey, prefs.photoSortAscending)
         adapter.submit(photos)
-        title = getString(
+        glassTitle.text = getString(
             R.string.album_title_with_count,
             intent.getStringExtra(EXTRA_TITLE) ?: getString(R.string.album_default_title),
             photos.size,
@@ -147,12 +154,12 @@ class AlbumActivity : AppCompatActivity() {
             val item = items[position]
             // Thumbnails decoded at grid size only; Glide memory+disk
             // cache does the rest. Videos get frame thumbnails too.
+            // The bitmap feeds the crystal view (photo + reflection).
             Glide.with(holder.thumb.context)
+                .asBitmap()
                 .load(Uri.parse(item.id))
                 .centerCrop()
-                .override(360, 360)
-                .placeholder(android.R.drawable.ic_menu_gallery)
-                .into(holder.thumb)
+                .into(holder.target)
             if (item.isVideo) {
                 holder.badge.visibility = View.VISIBLE
                 holder.badge.text = if (item.durationMillis > 0) {
@@ -166,9 +173,32 @@ class AlbumActivity : AppCompatActivity() {
             holder.itemView.setOnClickListener { onClick(holder.bindingAdapterPosition) }
         }
 
+        override fun onViewRecycled(holder: VH) {
+            Glide.with(holder.thumb.context).clear(holder.target)
+            super.onViewRecycled(holder)
+        }
+
         class VH(view: View) : RecyclerView.ViewHolder(view) {
-            val thumb: ImageView = view.findViewById(R.id.thumb)
+            val thumb: CrystalPhotoView = view.findViewById(R.id.thumb)
             val badge: TextView = view.findViewById(R.id.badge)
+
+            /** Glide feeds the photo bitmap into the crystal view. */
+            val target = object : CustomTarget<Bitmap>(360, 360) {
+                override fun onResourceReady(
+                    resource: Bitmap,
+                    transition: Transition<in Bitmap>?,
+                ) {
+                    thumb.setBitmap(resource)
+                }
+
+                override fun onLoadCleared(placeholder: Drawable?) {
+                    thumb.setBitmap(null)
+                }
+
+                override fun onLoadFailed(errorDrawable: Drawable?) {
+                    thumb.setBitmap(null)
+                }
+            }
         }
     }
 }

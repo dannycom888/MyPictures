@@ -57,7 +57,8 @@
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/albumList"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_glass_page" />
 
         <LinearLayout
             android:id="@+id/loading"
