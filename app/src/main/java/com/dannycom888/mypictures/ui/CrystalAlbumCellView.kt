@@ -16,16 +16,22 @@ import com.dannycom888.mypictures.model.Reflection
 import kotlin.math.roundToInt
 
 /**
- * One home-grid album cell of the v1.0.9 crystal design: crystal
- * cover on top, glass album name (rose face, GOLD wall) and glass
- * count·date line (smoky grey) under it — and the WHOLE cell
- * (cover + text together) mirrored as one reflection below, so the
- * text and cover reflections share one floor line by construction.
+ * One home-grid album cell, v1.0.10 layout (approved sample
+ * design/mock-grid-shadowtext4.png): crystal cover on top, the
+ * cover's OWN reflection directly under it (band = 38% of the cover
+ * height, alpha 125 -> 0 — the album-grid recipe), and the text
+ * BELOW the reflection.
  *
- * The cell content is rendered to a bitmap on change; the reflection
- * is derived from that bitmap once (38% band, alpha 125 -> 0, the
- * grid recipe). The view measures its own height:
- * content + 3dp gap + reflection band.
+ * Grid text is deliberately plain (the user asked for shadow, not
+ * glass, in the grid): flat fill with a thin near-black outline
+ * around the face and a soft drop shadow — no gradient face, no
+ * extrusion wall. The text never appears in any reflection: the
+ * reflection bitmap is derived from the crystal cover bitmap alone,
+ * before the text is composited.
+ *
+ * Everything is rendered to one bitmap on change; scrolling only
+ * blits. The view measures its own height:
+ * cover + gap + reflection band + gap + name + meta (+ shadow room).
  */
 class CrystalAlbumCellView @JvmOverloads constructor(
     context: Context,
@@ -56,8 +62,7 @@ class CrystalAlbumCellView @JvmOverloads constructor(
     private val edgePaint = Paint().apply { color = Color.rgb(158, 168, 178) }
 
     private var source: Bitmap? = null
-    private var contentBitmap: Bitmap? = null
-    private var reflectionBitmap: Bitmap? = null
+    private var cellBitmap: Bitmap? = null
     private var dirty = true
 
     init {
@@ -72,24 +77,30 @@ class CrystalAlbumCellView @JvmOverloads constructor(
     }
 
     private fun coverHeightPx(): Int = (110f * density).roundToInt()
-    private fun gapPx(): Float = 3f * density
+
+    /** Cover -> reflection gap: the album-grid recipe (3dp). */
+    private fun reflectionGapPx(): Float = 3f * density
+
+    /** Reflection -> text gap (mock: ~3.3dp at sample scale). */
+    private fun textGapPx(): Float = 4f * density
 
     private fun lineHeight(paint: TextPaint): Float =
         paint.fontMetrics.let { it.descent - it.ascent }
 
-    /** Cover + name + meta, the part that gets mirrored as one unit. */
-    private fun contentHeightPx(): Int {
-        val cover = coverHeightPx()
-        val nameTop = cover + 4f * density
-        val metaTop = nameTop + lineHeight(namePaint) + 2f * density
-        return (metaTop + lineHeight(metaPaint)).roundToInt()
+    private fun reflectionBandPx(): Int =
+        Reflection.bandHeight(coverHeightPx(), Reflection.GRID_FRACTION)
+
+    /** Cover + reflection + text block, the cell's full height. */
+    private fun totalHeightPx(): Int {
+        val textTop = coverHeightPx() + reflectionGapPx() + reflectionBandPx() + textGapPx()
+        val metaTop = textTop + lineHeight(namePaint) + 2f * density
+        // +2dp at the bottom so the meta line's drop shadow is not clipped.
+        return (metaTop + lineHeight(metaPaint) + 2f * density).roundToInt()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
-        val content = contentHeightPx()
-        val band = Reflection.bandHeight(content, Reflection.GRID_FRACTION)
-        setMeasuredDimension(width, content + gapPx().roundToInt() + band)
+        setMeasuredDimension(width, totalHeightPx())
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -109,51 +120,107 @@ class CrystalAlbumCellView @JvmOverloads constructor(
         val path = Path().apply { addRoundRect(shadowRect, radius, radius, Path.Direction.CW) }
         canvas.drawPath(path, shadowPaint)
 
-        if (dirty || contentBitmap == null) rebuild(w)
-        val contentH = contentHeightPx()
-        contentBitmap?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+        if (dirty || cellBitmap == null) rebuild(w)
+        cellBitmap?.let { canvas.drawBitmap(it, 0f, 0f, null) }
         // Slab edge straddling the cover's bottom edge (~3dp).
         canvas.drawRect(0f, coverH - density, w.toFloat(), coverH + 2f * density, edgePaint)
-        reflectionBitmap?.let { canvas.drawBitmap(it, 0f, contentH + gapPx(), null) }
     }
 
     private fun rebuild(w: Int) {
         dirty = false
-        contentBitmap?.recycle()
-        reflectionBitmap?.recycle()
-        contentBitmap = null
-        reflectionBitmap = null
+        cellBitmap?.recycle()
+        cellBitmap = null
         if (w <= 0) return
         val coverH = coverHeightPx()
-        val contentH = contentHeightPx()
-        val content = Bitmap.createBitmap(w, contentH, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(content)
+        val totalH = totalHeightPx()
+        val cell = Bitmap.createBitmap(w, totalH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(cell)
 
         val crystal = renderCrystalBitmap(source, w, coverH, 6f * density, density)
         canvas.drawBitmap(crystal, 0f, 0f, null)
+        // The reflection mirrors the cover ONLY (never the text):
+        // derived from the crystal bitmap before text is drawn.
+        if (source != null) {
+            makeReflectionBitmapFor(
+                crystal, Reflection.GRID_FRACTION, Reflection.GRID_START_ALPHA)
+                ?.let { reflection ->
+                    canvas.drawBitmap(reflection, 0f, coverH + reflectionGapPx(), null)
+                    reflection.recycle()
+                }
+        }
         crystal.recycle()
 
-        val name = ellipsize(nameText, namePaint, w)
-        val meta = ellipsize(metaText, metaPaint, w)
-        val nameTop = coverH + 4f * density
-        GlassText.drawLine(canvas, name, namePaint, top = nameTop,
-            faceStops = GlassText.NAME_FACE, wallColor = GlassText.GOLD_WALL,
-            density = density)
+        // Text below the reflection: flat fill + thin black outline + shadow.
+        val nameTop = coverH + reflectionGapPx() + reflectionBandPx() + textGapPx()
+        drawGridText(canvas, ellipsize(nameText, namePaint, w), namePaint, top = nameTop,
+            fillColor = NAME_COLOR, outlineFraction = NAME_OUTLINE_FRACTION,
+            shadowAlpha = NAME_SHADOW_ALPHA)
         val metaTop = nameTop + lineHeight(namePaint) + 2f * density
-        GlassText.drawLine(canvas, meta, metaPaint, top = metaTop,
-            faceStops = GlassText.SUB_FACE, wallColor = GlassText.SUB_WALL,
-            density = density)
+        drawGridText(canvas, ellipsize(metaText, metaPaint, w), metaPaint, top = metaTop,
+            fillColor = META_COLOR, outlineFraction = META_OUTLINE_FRACTION,
+            shadowAlpha = META_SHADOW_ALPHA)
 
-        contentBitmap = content
-        if (source != null) {
-            reflectionBitmap = makeReflectionBitmapFor(
-                content, Reflection.GRID_FRACTION, Reflection.GRID_START_ALPHA)
+        cellBitmap = cell
+    }
+
+    /**
+     * One line of grid text the v1.0.10 way (mock make_mock11.py
+     * shadow_text): a soft shadow (offset ~8% of the text size,
+     * blur ~6.5%, colour (35,30,35) at [shadowAlpha]), a thin
+     * near-black outline around the face, and a flat fill on top.
+     * The stroke pass is drawn at twice the visible width so the
+     * half that survives the fill pass matches [outlineFraction]
+     * of the text size (mock: name 2px/46px ≈ 4%, meta 1px/36px ≈ 3%).
+     */
+    private fun drawGridText(
+        canvas: Canvas,
+        text: String,
+        base: TextPaint,
+        top: Float,
+        fillColor: Int,
+        outlineFraction: Float,
+        shadowAlpha: Int,
+    ) {
+        if (text.isEmpty()) return
+        val size = base.textSize
+        val baseline = top - base.fontMetrics.ascent
+
+        val strokePaint = TextPaint(base).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f * outlineFraction * size
+            strokeJoin = Paint.Join.ROUND
+            color = OUTLINE_COLOR
         }
+        canvas.drawText(text, 0f, baseline, strokePaint)
+
+        val fillPaint = TextPaint(base).apply {
+            style = Paint.Style.FILL
+            color = fillColor
+            setShadowLayer(0.065f * size, 0f, 0.08f * size,
+                Color.argb(shadowAlpha, 35, 30, 35))
+        }
+        canvas.drawText(text, 0f, baseline, fillPaint)
     }
 
     private fun ellipsize(text: String, paint: TextPaint, width: Int): String {
         if (text.isEmpty() || width <= 0) return text
         return TextUtils.ellipsize(text, paint, width.toFloat(), TextUtils.TruncateAt.END)
             .toString()
+    }
+
+    private companion object {
+        /** Album name fill (mock rgb (216,27,96)). */
+        val NAME_COLOR: Int = Color.rgb(216, 27, 96)
+
+        /** Count·date fill (mock rgb (110,116,122)). */
+        val META_COLOR: Int = Color.rgb(110, 116, 122)
+
+        /** Face outline (mock rgb (22,22,26)). */
+        val OUTLINE_COLOR: Int = Color.rgb(22, 22, 26)
+
+        const val NAME_OUTLINE_FRACTION = 0.04f
+        const val META_OUTLINE_FRACTION = 0.03f
+        const val NAME_SHADOW_ALPHA = 120
+        const val META_SHADOW_ALPHA = 95
     }
 }

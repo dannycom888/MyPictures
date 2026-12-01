@@ -5,8 +5,9 @@
     android:orientation="vertical"
     android:padding="4dp">
 
-    <!-- Whole-cell crystal unit: cover + glass name/meta, mirrored
-         as one piece below (the view measures its own height). -->
+    <!-- Crystal cell (v1.0.10): cover, the cover's own reflection
+         under it, then flat shadowed name/meta text below the
+         reflection (the view measures its own height). -->
     <com.dannycom888.mypictures.ui.CrystalAlbumCellView
         android:id="@+id/albumCell"
         android:layout_width="match_parent"
