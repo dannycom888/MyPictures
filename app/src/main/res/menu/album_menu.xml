@@ -3,4 +3,5 @@
     <item android:id="@+id/menuColumns" android:title="@string/menu_columns" />
     <item android:id="@+id/menuPhotoSort" android:title="@string/menu_sort" />
     <item android:id="@+id/menuSlideshow" android:title="@string/menu_slideshow" />
+    <item android:id="@+id/menuExportCloud" android:title="@string/export_to_cloud" />
 </menu>

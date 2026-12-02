@@ -71,6 +71,15 @@
     <string name="print_load_failed">图片加载失败</string>
     <string name="print_failed">打印失败</string>
 
+    <!-- Cloud drive save / export -->
+    <string name="save_to_cloud">保存到网盘</string>
+    <string name="export_to_cloud">导出到网盘</string>
+    <string name="cloud_saved">已保存到网盘</string>
+    <string name="cloud_save_failed">保存失败</string>
+    <string name="export_progress_count">%1$d / %2$d</string>
+    <string name="export_summary_title">导出完成</string>
+    <string name="export_summary">成功 %1$d 个，跳过 %2$d 个，失败 %3$d 个</string>
+
     <!-- Settings -->
     <string name="settings_title">设置</string>
     <string name="section_general">常规</string>

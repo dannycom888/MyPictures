@@ -12,6 +12,7 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.VideoView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.mediarouter.app.MediaRouteButton
@@ -21,6 +22,7 @@ import com.bumptech.glide.Glide
 import com.dannycom888.mypictures.R
 import com.dannycom888.mypictures.cast.CastHttpServer
 import com.dannycom888.mypictures.data.PhotoCache
+import com.dannycom888.mypictures.export.ByteCopy
 import com.dannycom888.mypictures.model.PhotoItem
 import com.dannycom888.mypictures.print.PhotoPrinter
 import com.google.android.gms.cast.MediaInfo
@@ -31,14 +33,18 @@ import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.Session
 import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.common.images.WebImage
+import kotlin.concurrent.thread
 
 /**
  * Full-screen viewer. Photos: ZoomImageView (pinch zoom + two-finger
  * rotation, view posture only). Videos: VideoView + MediaController
  * (no rotation gestures on video pages). Bottom bar has ONLY
  * 分享 / 更多 — no edit, no delete, anywhere.
- * 更多 (photos): 详情 / 设为壁纸 / 打印 / 从此张开始幻灯片.
- * 更多 (videos): 详情 / 从此张开始幻灯片 (printing is photo-only).
+ * 更多 (photos): 详情 / 设为壁纸 / 打印 / 保存到网盘 / 从此张开始幻灯片.
+ * 更多 (videos): 详情 / 保存到网盘 / 从此张开始幻灯片 (printing is photo-only).
+ * 保存到网盘 copies the file's bytes to a location the user picks in
+ * the system document picker (e.g. Google Drive); the original is
+ * only ever read, never touched.
  * Cast button in the top bar casts the current item to a TV via the
  * Default Media Receiver, fed by a local HTTP server on the phone.
  */
@@ -53,12 +59,27 @@ class ViewerActivity : AppCompatActivity() {
         private const val ID_WALLPAPER = 2
         private const val ID_PRINT = 3
         private const val ID_SLIDESHOW = 4
+        private const val ID_SAVE_CLOUD = 5
     }
 
     private lateinit var pager: ViewPager2
     private lateinit var adapter: PagerAdapter
     private var items: List<PhotoItem> = emptyList()
     private var barsVisible = true
+
+    /** Item a 「保存到网盘」 create-document request is in flight for. */
+    private var pendingCloudSave: PhotoItem? = null
+
+    private val createDocLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val item = pendingCloudSave
+        pendingCloudSave = null
+        val target = result.data?.data
+        if (result.resultCode == RESULT_OK && target != null && item != null) {
+            saveToCloud(item, target)
+        }
+    }
 
     private var castContext: CastContext? = null
     private var castServer: CastHttpServer? = null
@@ -247,17 +268,57 @@ class ViewerActivity : AppCompatActivity() {
             popup.menu.add(0, ID_WALLPAPER, 0, R.string.set_wallpaper)
             popup.menu.add(0, ID_PRINT, 0, R.string.print)
         }
+        popup.menu.add(0, ID_SAVE_CLOUD, 0, R.string.save_to_cloud)
         popup.menu.add(0, ID_SLIDESHOW, 0, R.string.slideshow_from_here)
         popup.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
                 ID_DETAILS -> showDetails(item)
                 ID_WALLPAPER -> setWallpaper(item)
                 ID_PRINT -> PhotoPrinter.print(this, Uri.parse(item.id), item.name)
+                ID_SAVE_CLOUD -> launchCloudSave(item)
                 ID_SLIDESHOW -> startSlideshowHere()
             }
             true
         }
         popup.show()
+    }
+
+    /**
+     * 「保存到网盘」: let the user create the destination document in
+     * the system picker (a cloud drive, a local folder, …), then copy
+     * the current file's bytes into it. No permission is needed for
+     * the SAF intent; the source is only read.
+     */
+    private fun launchCloudSave(item: PhotoItem) {
+        pendingCloudSave = item
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = item.mimeType.ifBlank { "*/*" }
+            putExtra(Intent.EXTRA_TITLE, item.name)
+        }
+        try {
+            createDocLauncher.launch(intent)
+        } catch (e: Exception) {
+            pendingCloudSave = null
+            Toast.makeText(this, R.string.cloud_save_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Stream-copy on a background thread (videos can be large). */
+    private fun saveToCloud(item: PhotoItem, target: Uri) {
+        thread(name = "cloud-save") {
+            val result = ByteCopy.copy(contentResolver, Uri.parse(item.id), target) { false }
+            val ok = result == ByteCopy.Result.DONE
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    Toast.makeText(
+                        this,
+                        if (ok) R.string.cloud_saved else R.string.cloud_save_failed,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
     }
 
     private fun showDetails(item: PhotoItem) {

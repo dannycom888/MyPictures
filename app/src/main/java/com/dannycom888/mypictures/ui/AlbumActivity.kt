@@ -11,6 +11,7 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
@@ -42,8 +43,16 @@ class AlbumActivity : AppCompatActivity() {
     private lateinit var glassTitle: GlassTextView
     private var photos: List<PhotoItem> = emptyList()
 
+    /** 「导出到网盘」 glue (progress dialog + background copy). */
+    private lateinit var exportHelper: AlbumExportHelper
+
+    private val exportTreeLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? -> exportHelper.onTreePicked(uri) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        exportHelper = AlbumExportHelper(this)
         setContentView(R.layout.activity_album)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.setHomeAsUpIndicator(R.drawable.ic_glass_back)
@@ -129,7 +138,23 @@ class AlbumActivity : AppCompatActivity() {
             }
             true
         }
+        R.id.menuExportCloud -> {
+            if (photos.isNotEmpty()) {
+                exportHelper.begin(
+                    intent.getStringExtra(EXTRA_TITLE)
+                        ?: getString(R.string.album_default_title),
+                    photos,
+                )
+                exportTreeLauncher.launch(null)
+            }
+            true
+        }
         else -> super.onOptionsItemSelected(item)
+    }
+
+    override fun onDestroy() {
+        exportHelper.onDestroy()
+        super.onDestroy()
     }
 
     class PhotoAdapter(

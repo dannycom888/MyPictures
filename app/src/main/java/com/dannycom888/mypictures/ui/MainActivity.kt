@@ -38,9 +38,16 @@ import kotlin.concurrent.thread
 /**
  * Home: album list grouped by folder (QuickPic style), top to bottom
  * just the albums; menu = 模式 / 排序 / 添加 / 显示隐藏项 / 设置.
- * Long-press an album to hide / unhide it (app-internal mark only).
+ * Long-press an album to hide / unhide it (app-internal mark only)
+ * or export the whole album to a user-picked cloud-drive folder.
  */
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        // Long-press popup item ids (titles are localized, so dispatch on id).
+        private const val ID_HIDE_ALBUM = 1
+        private const val ID_EXPORT_ALBUM = 2
+    }
 
     private lateinit var prefs: Prefs
     private lateinit var recycler: RecyclerView
@@ -48,12 +55,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var glassTitle: GlassTextView
     private var albums: List<Album> = emptyList()
 
+    /** 「导出到网盘」 glue (progress dialog + background copy). */
+    private lateinit var exportHelper: AlbumExportHelper
+
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { loadLibrary() }
 
+    private val exportTreeLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? -> exportHelper.onTreePicked(uri) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        exportHelper = AlbumExportHelper(this)
         // Default UI language is Chinese until the user picks one in the
         // language menu; AppCompat persists the choice across restarts.
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
@@ -199,15 +214,32 @@ class MainActivity : AppCompatActivity() {
     private fun showHideMenu(album: Album, anchor: View) {
         val hidden = Library.isHidden(album, prefs.hiddenAlbums)
         val popup = PopupMenu(this, anchor)
-        popup.menu.add(if (hidden) R.string.unhide_album else R.string.hide_album)
-        popup.setOnMenuItemClickListener {
-            val set = prefs.hiddenAlbums.toMutableSet()
-            if (hidden) set.remove(album.folderKey) else set.add(album.folderKey)
-            prefs.hiddenAlbums = set
-            refresh()
+        popup.menu.add(
+            0, ID_HIDE_ALBUM, 0,
+            if (hidden) R.string.unhide_album else R.string.hide_album,
+        )
+        popup.menu.add(0, ID_EXPORT_ALBUM, 1, R.string.export_to_cloud)
+        popup.setOnMenuItemClickListener { menuItem ->
+            when (menuItem.itemId) {
+                ID_HIDE_ALBUM -> {
+                    val set = prefs.hiddenAlbums.toMutableSet()
+                    if (hidden) set.remove(album.folderKey) else set.add(album.folderKey)
+                    prefs.hiddenAlbums = set
+                    refresh()
+                }
+                ID_EXPORT_ALBUM -> {
+                    exportHelper.begin(album.name, album.photos)
+                    exportTreeLauncher.launch(null)
+                }
+            }
             true
         }
         popup.show()
+    }
+
+    override fun onDestroy() {
+        exportHelper.onDestroy()
+        super.onDestroy()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
