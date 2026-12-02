@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.TextPaint
@@ -23,9 +25,10 @@ import kotlin.math.roundToInt
  * starting on the same floor line as the cover's reflection.
  *
  * Glass lettering per line (the mock's glass_line): a soft blurred
- * shadow copy, a translucent extruded "wall" under the face (GOLD
- * for the name — the color the user picked — grey for the sub-lines),
- * a vertical-gradient face, a white top rim and a white sheen.
+ * shadow copy, a translucent extruded "wall" under the face (grey
+ * for the sub-lines; the name's gold wall was removed in v1.0.12 by
+ * user rule — the name is glass face + inner outline + light shadow
+ * only), a vertical-gradient face, a white top rim and a white sheen.
  * The block is rendered to a bitmap on text/size change only.
  */
 class GlassAlbumTextView @JvmOverloads constructor(
@@ -100,10 +103,14 @@ class GlassAlbumTextView @JvmOverloads constructor(
         val path = ellipsize(pathText, subPaint, w)
         val meta = ellipsize(metaText, subPaint, w)
 
-        // Name: top-aligned with the cover top.
+        // Name: top-aligned with the cover top. v1.0.12: NO gold
+        // wall (user rule) — glass face + inner outline + a light
+        // shadow in the same tier as the sub-lines.
         GlassText.drawLine(canvas, name, namePaint, top = 0f,
-            faceStops = GlassText.NAME_FACE, wallColor = GlassText.GOLD_WALL,
-            density = density, outlineFraction = GlassText.NAME_OUTLINE_FRACTION)
+            faceStops = GlassText.NAME_FACE, wallColor = GlassText.NO_WALL,
+            density = density, outlineFraction = GlassText.NAME_OUTLINE_FRACTION,
+            shadowAlpha = GlassText.SUB_SHADOW_ALPHA,
+            shadowLiftDp = GlassText.SUB_SHADOW_LIFT_DP)
         // Path: mock places it at ~40% of the block height. Dark
         // sub-lines get NO outline (user rule), only a lighter shadow.
         GlassText.drawLine(canvas, path, subPaint, top = blockH * 0.40f,
@@ -136,8 +143,10 @@ class GlassAlbumTextView @JvmOverloads constructor(
  * The shared glass-lettering recipe (mock glass_line), used by the
  * album list rows and the home-grid cells: soft shadow copy, bright
  * top rim, translucent extruded wall, gradient face, white sheen.
- * Since v1.0.11 (mock crystal_outlined) the face is also ringed by
- * a thin near-black outline, [drawLine]'s outlineFraction.
+ * Since v1.0.11 (mock crystal_outlined) the name's face also carries
+ * a thin near-black outline, [drawLine]'s outlineFraction; since
+ * v1.0.12 (mock inner_outline) that ring sits fully INSIDE the glyph
+ * and is finer, and the name has no extrusion wall at all.
  */
 internal object GlassText {
 
@@ -153,22 +162,25 @@ internal object GlassText {
         Color.argb(220, 146, 154, 163),
         Color.argb(225, 104, 112, 121),
     )
-    // The wall color the user picked from the 5-color comparison.
-    val GOLD_WALL = Color.argb(150, 178, 124, 24)
+    // Sub-line wall (the name's gold wall was removed in v1.0.12 —
+    // user rule "不要金边，只要淡阴影": NO_WALL + light shadow).
     val SUB_WALL = Color.argb(150, 110, 118, 126)
+    const val NO_WALL = Color.TRANSPARENT
 
-    // v1.0.11: thin near-black outline ringing the face (mock
-    // crystal_outlined: a dilated near-black mask peeking out around
-    // the glyph, the glass gradient inside it). Visible ring width
-    // as a fraction of the text size — name ~3% in the list (mock
-    // 2px/62px), ~2% in the grid (1px/46px). Kept deliberately finer
-    // than the v1.0.10 grid's rejected 4%.
-    // The outline goes on the COLOURED album name ONLY (user rule):
-    // the dark sub-lines get no outline, just a lighter shadow
-    // (SUB_SHADOW_ALPHA / SUB_SHADOW_LIFT_DP vs the name's 90 / 1.3dp).
+    // Thin near-black outline on the COLOURED album name ONLY (user
+    // rule): the dark sub-lines get no outline, just a lighter
+    // shadow. v1.0.11 drew the ring OUTSIDE the glyph (centred
+    // stroke, face covering the inner half); v1.0.12 (mock
+    // inner_outline) draws it fully INSIDE the glyph — mask minus
+    // its erosion, painted over the finished face — so the outer
+    // silhouette is exactly the un-outlined glyph's. Ring width:
+    // ~1% of text size in BOTH list and grid (the user asked twice
+    // for a finer line — hard requirement, err thinner); at render
+    // resolution that quantises to a ~1-device-px hairline via the
+    // coerceAtLeast(1f) in drawLine.
     val OUTLINE_COLOR = Color.rgb(22, 22, 26)
-    const val NAME_OUTLINE_FRACTION = 0.03f
-    const val GRID_OUTLINE_FRACTION = 0.02f
+    const val NAME_OUTLINE_FRACTION = 0.01f
+    const val GRID_OUTLINE_FRACTION = 0.01f
     const val NO_OUTLINE = 0f
     const val NAME_SHADOW_ALPHA = 90
     const val NAME_SHADOW_LIFT_DP = 1.3f
@@ -193,7 +205,14 @@ internal object GlassText {
         val baseline = top - fm.ascent
         val textTop = baseline + fm.ascent
         val textBottom = baseline + fm.descent
-        val depth = (paint.textSize * 0.145f).roundToInt().coerceAtLeast(1)
+        // NO_WALL lines (the name since v1.0.12) get no extrusion:
+        // depth 0 also pulls the soft shadow up against the face.
+        val hasWall = Color.alpha(wallColor) > 0
+        val depth = if (hasWall) {
+            (paint.textSize * 0.145f).roundToInt().coerceAtLeast(1)
+        } else {
+            0
+        }
 
         val savedShader = paint.shader
         val savedColor = paint.color
@@ -214,24 +233,12 @@ internal object GlassText {
         paint.color = Color.argb(200, 255, 255, 255)
         canvas.drawText(text, 0f, baseline - 0.7f * density, paint)
 
-        // Extruded wall (the picked color), translucent.
-        paint.color = wallColor
-        for (dy in depth downTo 1) {
-            canvas.drawText(text, 0f, baseline + dy, paint)
-        }
-
-        // Thin black outline ringing the face: a STROKE pass centred
-        // on the glyph edge at twice the visible ring width — the
-        // gradient face drawn next covers its inner half, leaving a
-        // fine near-black ring around the glass face.
-        if (outlineFraction > 0f) {
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 2f * outlineFraction * paint.textSize
-            paint.strokeJoin = Paint.Join.ROUND
-            paint.color = OUTLINE_COLOR
-            canvas.drawText(text, 0f, baseline, paint)
-            paint.style = Paint.Style.FILL
-            paint.strokeJoin = Paint.Join.MITER
+        // Extruded wall, translucent (skipped for NO_WALL lines).
+        if (hasWall) {
+            paint.color = wallColor
+            for (dy in depth downTo 1) {
+                canvas.drawText(text, 0f, baseline + dy, paint)
+            }
         }
 
         // Gradient face.
@@ -254,6 +261,34 @@ internal object GlassText {
             floatArrayOf(0f, 0.4f, 0.65f, 1f), Shader.TileMode.CLAMP,
         )
         canvas.drawText(text, 0f, baseline, paint)
+
+        // Inner outline (v1.0.12, mock inner_outline): a near-black
+        // ring fully INSIDE the glyph edge, drawn over the finished
+        // face — the glyph's outer silhouette is unchanged. Canvas
+        // equivalent of "mask minus eroded mask": in a saved layer,
+        // fill the glyph mask, erode it by the ring width with
+        // DST_OUT copies offset in the four axis directions, then
+        // repaint the glyph in OUTLINE_COLOR — only the ring area
+        // (where the layer still has alpha) receives paint.
+        if (outlineFraction > 0f) {
+            val ringW = (outlineFraction * paint.textSize).coerceAtLeast(1f)
+            val save = canvas.saveLayer(
+                -ringW, textTop - ringW,
+                paint.measureText(text) + ringW, textBottom + ringW, null,
+            )
+            paint.shader = null
+            paint.color = Color.WHITE
+            canvas.drawText(text, 0f, baseline, paint)
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+            canvas.drawText(text, -ringW, baseline, paint)
+            canvas.drawText(text, ringW, baseline, paint)
+            canvas.drawText(text, 0f, baseline - ringW, paint)
+            canvas.drawText(text, 0f, baseline + ringW, paint)
+            paint.xfermode = null
+            paint.color = OUTLINE_COLOR
+            canvas.drawText(text, 0f, baseline, paint)
+            canvas.restoreToCount(save)
+        }
 
         paint.shader = savedShader
         paint.color = savedColor

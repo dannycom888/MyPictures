@@ -23,9 +23,10 @@ import kotlin.math.roundToInt
  *
  * Since v1.0.11 (approved sample design/mock-crystal-outline.png)
  * the grid text uses the same crystal-glass recipe as the list
- * ([GlassText]): rose gradient face + gold extruded wall for the
- * name, ringed by a thin near-black outline (~2% of the text size —
- * finer than the v1.0.10 flat text's rejected 4%); the dark
+ * ([GlassText]). v1.0.12 (design/mock-reflection-inner.png): the
+ * name's gold extruded wall is GONE (user rule: no gold edge, just a
+ * light shadow) — rose gradient face + a hairline near-black outline
+ * INSIDE the glyph (~1% of the text size) + light shadow; the dark
  * count·date line is smoky grey glass with NO outline (user rule:
  * dark text gets only a lighter shadow). The text never appears in any
  * reflection: the reflection bitmap is derived from the crystal
@@ -154,11 +155,15 @@ class CrystalAlbumCellView @JvmOverloads constructor(
         crystal.recycle()
 
         // Text below the reflection: crystal glass, the shared list
-        // recipe at grid scale — outline on the coloured name only.
+        // recipe at grid scale — inner outline on the coloured name
+        // only; v1.0.12: name has NO gold wall, just a light shadow
+        // in the same tier as the sub-lines.
         val nameTop = coverH + reflectionGapPx() + reflectionBandPx() + textGapPx()
         GlassText.drawLine(canvas, ellipsize(nameText, namePaint, w), namePaint, top = nameTop,
-            faceStops = GlassText.NAME_FACE, wallColor = GlassText.GOLD_WALL,
-            density = density, outlineFraction = GlassText.GRID_OUTLINE_FRACTION)
+            faceStops = GlassText.NAME_FACE, wallColor = GlassText.NO_WALL,
+            density = density, outlineFraction = GlassText.GRID_OUTLINE_FRACTION,
+            shadowAlpha = GlassText.SUB_SHADOW_ALPHA,
+            shadowLiftDp = GlassText.SUB_SHADOW_LIFT_DP)
         val metaTop = nameTop + lineHeight(namePaint) + 2f * density
         // Dark sub-line: NO outline (user rule), only a lighter shadow.
         GlassText.drawLine(canvas, ellipsize(metaText, metaPaint, w), metaPaint, top = metaTop,

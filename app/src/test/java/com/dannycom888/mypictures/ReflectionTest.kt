@@ -36,8 +36,11 @@ class ReflectionTest {
 
     @Test
     fun alphaFadesLinearlyToZero() {
-        val band = 100
-        assertEquals(65, Reflection.alphaAt(50, band, 130))
+        // v1.0.12 plan C: fade reaches 0 at 2/3 of the band (band 99
+        // -> fade end exactly 66px), then stays 0 for the lower third.
+        val band = 99
+        assertEquals(65, Reflection.alphaAt(33, band, 130))
+        assertEquals(0, Reflection.alphaAt(66, band, 130))
         assertEquals(0, Reflection.alphaAt(band, band, 130))
         assertEquals(0, Reflection.alphaAt(band + 40, band, 130))
         var prev = Int.MAX_VALUE
