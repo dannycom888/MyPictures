@@ -6,8 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
+import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.TextPaint
@@ -171,9 +170,11 @@ internal object GlassText {
     // rule): the dark sub-lines get no outline, just a lighter
     // shadow. v1.0.11 drew the ring OUTSIDE the glyph (centred
     // stroke, face covering the inner half); v1.0.12 (mock
-    // inner_outline) draws it fully INSIDE the glyph — mask minus
-    // its erosion, painted over the finished face — so the outer
-    // silhouette is exactly the un-outlined glyph's. Ring width:
+    // inner_outline) moved it fully INSIDE the glyph, painted over
+    // the finished face, so the outer silhouette is exactly the
+    // un-outlined glyph's — but its saveLayer implementation was
+    // broken and filled the whole glyph black; v1.0.13 draws the
+    // same inner ring as a clipped stroke (see drawLine). Ring width:
     // ~1% of text size in BOTH list and grid (the user asked twice
     // for a finer line — hard requirement, err thinner); at render
     // resolution that quantises to a ~1-device-px hairline via the
@@ -262,32 +263,42 @@ internal object GlassText {
         )
         canvas.drawText(text, 0f, baseline, paint)
 
-        // Inner outline (v1.0.12, mock inner_outline): a near-black
-        // ring fully INSIDE the glyph edge, drawn over the finished
-        // face — the glyph's outer silhouette is unchanged. Canvas
-        // equivalent of "mask minus eroded mask": in a saved layer,
-        // fill the glyph mask, erode it by the ring width with
-        // DST_OUT copies offset in the four axis directions, then
-        // repaint the glyph in OUTLINE_COLOR — only the ring area
-        // (where the layer still has alpha) receives paint.
+        // Inner outline (mock inner_outline): a near-black ring
+        // fully INSIDE the glyph edge, drawn over the finished
+        // face — the glyph's outer silhouette is unchanged.
+        // v1.0.13 fix: v1.0.12 built the ring inside a saveLayer
+        // (fill the glyph mask, DST_OUT-erode it, then repaint the
+        // glyph in OUTLINE_COLOR) — but a plain drawText is NOT
+        // masked by a layer's existing alpha, so the repaint filled
+        // the WHOLE glyph black and buried the gradient face
+        // (real-device screenshot: names rendered solid black).
+        // Now the canvas is clipped to the glyph path and the text
+        // is stroked at 2×ringW centred on the glyph edge: the
+        // stroke's outer half lands outside the clip and is
+        // discarded, only its inner half — the ringW-wide band just
+        // inside the glyph edge — is painted in OUTLINE_COLOR.
+        // Every point farther than ringW from the glyph edge is
+        // inside the clip but beyond the stroke, so it is never
+        // painted here and keeps the gradient face drawn above.
         if (outlineFraction > 0f) {
             val ringW = (outlineFraction * paint.textSize).coerceAtLeast(1f)
-            val save = canvas.saveLayer(
-                -ringW, textTop - ringW,
-                paint.measureText(text) + ringW, textBottom + ringW, null,
-            )
+            val glyphPath = Path()
+            paint.getTextPath(text, 0, text.length, 0f, baseline, glyphPath)
+            val savedStyle = paint.style
+            val savedStrokeWidth = paint.strokeWidth
+            val savedStrokeJoin = paint.strokeJoin
             paint.shader = null
-            paint.color = Color.WHITE
-            canvas.drawText(text, 0f, baseline, paint)
-            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
-            canvas.drawText(text, -ringW, baseline, paint)
-            canvas.drawText(text, ringW, baseline, paint)
-            canvas.drawText(text, 0f, baseline - ringW, paint)
-            canvas.drawText(text, 0f, baseline + ringW, paint)
-            paint.xfermode = null
             paint.color = OUTLINE_COLOR
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f * ringW
+            paint.strokeJoin = Paint.Join.ROUND
+            val save = canvas.save()
+            canvas.clipPath(glyphPath)
             canvas.drawText(text, 0f, baseline, paint)
             canvas.restoreToCount(save)
+            paint.style = savedStyle
+            paint.strokeWidth = savedStrokeWidth
+            paint.strokeJoin = savedStrokeJoin
         }
 
         paint.shader = savedShader
